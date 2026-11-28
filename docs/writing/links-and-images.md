@@ -40,8 +40,10 @@ A link to a page's file leads to the page: `usage.md#options` leads to
 ## Checking links
 
 `little build` checks every link and image in the built site, the theme's
-too, and warns of each broken one: a page, file, or `#fragment` that isn't
-there, in the site or on another.
+too, with the image each page's
+[link preview](../getting-started/publishing.md#link-previews) shows, and
+warns of each broken one: a page, file, or `#fragment` that isn't there, in
+the site or on another.
 
 ```text
 $ little build

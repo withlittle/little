@@ -28,8 +28,9 @@ little adds the path, `/docs`, to every link, so write links without it.
 `little serve` serves the site under the path too, at
 <http://127.0.0.1:8080/docs/>, so you see it as it'll be published.
 
-A site at the root of its domain, like `https://docs.example.com`, needn't
-set `url`, unless its theme makes absolute links, like for link previews.
+A site at the root of its domain, like `https://docs.example.com`, needs
+`url` only for what's written with its whole address, like its
+[link previews](#link-previews) and its [sitemap](#a-sitemap).
 
 ## Choosing a host
 
@@ -51,6 +52,52 @@ site:
     title: Nothing here
     description: This page has moved, or never was.
 ```
+
+## Link previews
+
+Where a link to one of your pages is shared, in a chat or on a social
+network, it shows the page's title and description, which the built-in
+theme writes as [Open Graph](https://ogp.me/) tags. To show an image too,
+set `image`, beside the site's `url`:
+
+```yaml
+# little.yml
+site:
+  url: https://example.com/docs
+  image:
+    url: /images/card.jpg
+    type: image/jpeg
+    width: 1200
+    height: 630
+    alt: My Project's display image
+```
+
+`image.url` is the image's URL from the root of your site, so this one is
+`docs/images/card.jpg`, or its whole address, for an image that's
+elsewhere. A JPEG or PNG of 1200 × 630 pixels, under 5 MB, is what most
+apps ask for. The other keys are optional: `type`, `width`, and `height`
+tell an app what the image is before it loads it, and `alt` describes it to
+a reader who can't see it.
+
+To say where your site's language is spoken, set `territory` to the
+country's two letters, like `US` or `GB`, and a preview gives it after the
+site's `language`, as `en_US`.
+
+A page's [frontmatter](../writing/frontmatter.md) can set its own `image`
+and `territory`. Each key it sets goes over the site's, so a page with an
+image as large as the site's sets only its `url` and `alt`:
+
+```markdown
+---
+image:
+  url: /images/install.jpg
+  alt: little, installing in a terminal
+---
+```
+
+On a site with [versions](../writing/versions.md), each version shows its
+own file at `image.url`. To show one image in them all, give its whole
+address.
 
 ## A sitemap
 

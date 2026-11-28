@@ -20,6 +20,11 @@
 //! checks that the file's there, and little reads each file once, where
 //! lychee would read it once for each link into it.
 //!
+//! The image a preview of a link to a page shows, which the page names in
+//! its `og:image`, is checked as a link from the page is. lychee reads a
+//! page's `href`s and `src`s, and no `<meta>`'s `content`, so little reads
+//! the tag itself.
+//!
 //! [`check`] checks a build from nothing, as `little build` does. A
 //! [`Checker`] checks build after build, as `little serve` does, keeping
 //! what it read from each file, so it reads only those a rebuild wrote.
@@ -156,26 +161,31 @@ impl Checker {
             source: InputSource::FsPath(path),
             file_type_hint: None,
         };
-        let inputs: HashSet<Input> = if self.destination.as_ref() == Some(&site.destination) {
-            let kept =
-                |file: &Path| built.files.contains_key(file) && !built.written.contains(file);
-            self.files.retain(|file, _| kept(file));
-            self.anchors
-                .retain(|file, _| file.strip_prefix(&site.destination).is_ok_and(kept));
-            // Only the files lychee would read in the folder: HTML, and not
-            // hidden.
-            (built.written.iter())
-                .filter(|path| FileType::from(path) == FileType::Html)
-                .filter(|path| !crate::site::is_hidden(path))
-                .map(|path| file(site.destination.join(path)))
-                .collect()
-        } else {
-            *self = Self {
-                destination: Some(site.destination.clone()),
-                ..Self::default()
-            };
-            HashSet::from([file(site.destination.clone())])
+        // Only the files lychee would read in the folder: HTML, and not
+        // hidden.
+        let html = |path: &&PathBuf| {
+            FileType::from(path) == FileType::Html && !crate::site::is_hidden(path)
         };
+        let (inputs, pages): (HashSet<Input>, Vec<&PathBuf>) =
+            if self.destination.as_ref() == Some(&site.destination) {
+                let kept =
+                    |file: &Path| built.files.contains_key(file) && !built.written.contains(file);
+                self.files.retain(|file, _| kept(file));
+                self.anchors
+                    .retain(|file, _| file.strip_prefix(&site.destination).is_ok_and(kept));
+                let pages: Vec<_> = built.written.iter().filter(html).collect();
+                let inputs = (pages.iter())
+                    .map(|path| file(site.destination.join(path)))
+                    .collect();
+                (inputs, pages)
+            } else {
+                *self = Self {
+                    destination: Some(site.destination.clone()),
+                    ..Self::default()
+                };
+                let inputs = HashSet::from([file(site.destination.clone())]);
+                (inputs, built.files.keys().filter(html).collect())
+            };
         if inputs.is_empty() {
             return Ok(());
         }
@@ -190,19 +200,7 @@ impl Checker {
                     let Some(file) = site.in_destination(&request.source) else {
                         continue;
                     };
-                    let id = match self.ids.get(request.uri.as_str()) {
-                        Some(id) => *id,
-                        None => {
-                            let id = self.links.len();
-                            self.ids.insert(request.uri.as_str().to_string(), id);
-                            self.links.push(request.clone());
-                            id
-                        }
-                    };
-                    let links = self.files.entry(file.to_path_buf()).or_default();
-                    links
-                        .found
-                        .push(u32::try_from(id).context("counting the site's links")?);
+                    self.note(file.to_path_buf(), request)?;
                 }
                 Err(RequestError::CreateRequestItem(link, source, error)) => {
                     if let Some(file) = site.in_destination(&source) {
@@ -213,6 +211,55 @@ impl Checker {
                 Err(error) => return Err(error).context("reading the built site's links"),
             }
         }
+
+        // The image each page's preview shows, which lychee doesn't read,
+        // is a link from the page, made as lychee makes one of an `href`.
+        let root = dir_url(&site.root)?;
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let previews: Vec<(&PathBuf, Vec<String>)> = futures::stream::iter(pages)
+            .map(|rel| {
+                let path = site.destination.join(rel);
+                async move {
+                    let images = tokio::task::spawn_blocking(move || preview_images_in(&path));
+                    (rel, images.await.unwrap_or_default())
+                }
+            })
+            .buffer_unordered(threads)
+            .collect()
+            .await;
+        for (rel, images) in previews {
+            let source = ResolvedInputSource::FsPath(site.destination.join(rel));
+            let Ok(base) = source.to_base_info() else {
+                continue;
+            };
+            for image in images {
+                match base.parse_url_text_with_root_dir(&image, Some(&root)) {
+                    Ok(url) => {
+                        self.note(rel.clone(), Request::new(Uri::from(url), source.clone()))?;
+                    }
+                    Err(error) => {
+                        let links = self.files.entry(rel.clone()).or_default();
+                        links.not_urls.push((image, error.to_string()));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Note `request`, a link in the file at `rel` in the destination.
+    fn note(&mut self, rel: PathBuf, request: Request) -> Result<()> {
+        let id = match self.ids.get(request.uri.as_str()) {
+            Some(id) => *id,
+            None => {
+                let id = self.links.len();
+                self.ids.insert(request.uri.as_str().to_string(), id);
+                self.links.push(request);
+                id
+            }
+        };
+        let id = u32::try_from(id).context("counting the site's links")?;
+        self.files.entry(rel).or_default().found.push(id);
         Ok(())
     }
 
@@ -497,6 +544,35 @@ fn anchors_in(file: &Path) -> Option<HashSet<String>> {
         }
     }
     Some(anchors)
+}
+
+/// The image a preview of a link to the page in the HTML `file` shows: the
+/// `content` of each `og:image` in its `<head>`, as the tag writes it. None
+/// if the file can't be read.
+fn preview_images_in(file: &Path) -> Vec<String> {
+    let Ok(html) = std::fs::File::open(file) else {
+        return Vec::new();
+    };
+    let mut images = Vec::new();
+    for token in Tokenizer::new(html) {
+        match token {
+            Ok(Token::StartTag(tag)) if *tag.name == b"meta" => {
+                let property = tag.attributes.get(b"property".as_slice());
+                let content = tag.attributes.get(b"content".as_slice());
+                if let (Some(property), Some(content)) = (property, content)
+                    && **property == b"og:image"
+                {
+                    images.push(String::from_utf8_lossy(content).into_owned());
+                }
+            }
+            // A page's `<meta>`s are in its `<head>`, so its body isn't read.
+            Ok(Token::StartTag(tag)) if *tag.name == b"body" => break,
+            Ok(Token::EndTag(tag)) if *tag.name == b"head" => break,
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    images
 }
 
 /// A file a link is in, by what it was built from, and the link as the
@@ -1133,6 +1209,93 @@ mod tests {
         );
     }
 
+    /// A theme that names each page's `image`, from its frontmatter, as the
+    /// image a preview of a link to the page shows.
+    const PREVIEW_THEME: (&str, &str) = (
+        "theme/_templates/default.html",
+        "<head>{% if page.image %}<meta property=\"og:image\" \
+         content=\"{{ page.image | url | absolute_url }}\">{% endif %}</head>\
+         <body>{{ page.content | safe }}</body>",
+    );
+
+    #[test]
+    fn finds_the_image_of_a_preview_that_isnt_there() {
+        let site_cfg = format!("{IN_THEME}  url: https://example.com/proj\n");
+        let broken = broken_links(
+            Scope::Internal,
+            &[
+                ("little.yml", &site_cfg),
+                PREVIEW_THEME,
+                ("docs/README.md", "---\nimage: /card.png\n---\n# Home\n"),
+                ("docs/guide.md", "---\nimage: /crad.png\n---\n# Guide\n"),
+                ("docs/usage.md", "---\nimage: /crad.png\n---\n# Usage\n"),
+                // Not a URL at all, and one on another site, which a check
+                // of the site's own links leaves out.
+                (
+                    "docs/about.md",
+                    "---\nimage: \"https://exa mple.com/card.png\"\n---\n# About\n",
+                ),
+                (
+                    "docs/more.md",
+                    "---\nimage: https://example.org/card.png\n---\n# More\n",
+                ),
+                ("docs/card.png", "png"),
+            ],
+        );
+        // One at the site's own `url` is looked for in the built site, and
+        // shown as the tag has it.
+        assert_eq!(
+            broken,
+            [
+                "broken link https://exa mple.com/card.png in docs/about.md: Cannot parse \
+                 'https://exa mple.com/card.png' into a URL: invalid international domain name"
+                    .to_string(),
+                format!(
+                    "broken link https://example.com/proj/crad.png in docs/guide.md, \
+                     docs/usage.md: {NOT_FOUND}"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_checker_reads_a_previews_image_build_after_build() {
+        let (_tmp, site) = scratch(&[
+            ("little.yml", IN_THEME),
+            PREVIEW_THEME,
+            ("docs/README.md", "---\nimage: /card.png\n---\n# Home\n"),
+            ("docs/guide.md", "# Guide\n"),
+            ("docs/card.png", "png"),
+        ]);
+        let mut checker = Checker::default();
+        // What the checker finds broken, which a check of the same build,
+        // from nothing, must find too.
+        let mut broken = |built: &Built| {
+            let broken = checker.check(built, Scope::Internal).unwrap();
+            assert_eq!(broken, check(built, Scope::Internal).unwrap());
+            let shown = broken
+                .iter()
+                .map(|link| format!("{}: {}", link.url, link.reason));
+            shown.collect::<Vec<_>>()
+        };
+        let write = |file: &str, text: &str| fs::write(site.join(file), text).unwrap();
+        let built = site::build(&site).unwrap();
+        assert_eq!(broken(&built), [""; 0]);
+
+        // A page names an image that isn't there, and the other page, which
+        // is as it was, isn't read again.
+        write("docs/guide.md", "---\nimage: /guide.png\n---\n# Guide\n");
+        let built = site::rebuild(&site, &built).unwrap();
+        assert!(!built.written.contains(Path::new("index.html")));
+        assert_eq!(broken(&built), [format!("/guide.png: {NOT_FOUND}")]);
+
+        // The image goes that the other page names.
+        fs::remove_file(site.join("docs/card.png")).unwrap();
+        write("docs/guide.png", "png");
+        let built = site::rebuild(&site, &built).unwrap();
+        assert_eq!(broken(&built), [format!("/card.png: {NOT_FOUND}")]);
+    }
+
     #[test]
     fn finds_a_link_thats_not_a_url() {
         let broken = broken_links(
@@ -1275,7 +1438,13 @@ mod tests {
 
     #[test]
     fn finds_no_broken_links_in_the_built_in_theme() {
-        for config in ["", "site:\n  url: https://withlittle.github.io/little\n"] {
+        // With the image a preview of a link to each of its pages shows.
+        let image = "  image:\n    url: /images/card.png\n";
+        for config in [
+            "",
+            "site:\n  url: https://withlittle.github.io/little\n",
+            &format!("site:\n  url: https://withlittle.github.io/little\n{image}"),
+        ] {
             let broken = broken_links(
                 Scope::Internal,
                 &[
@@ -1284,6 +1453,7 @@ mod tests {
                     ("docs/guide/README.md", "# Guide\n\n## Install\n"),
                     ("docs/guide/install.md", "# Install\n\n## From source\n"),
                     ("docs/about.md", "# About\n"),
+                    ("docs/images/card.png", "png"),
                 ],
             );
             assert_eq!(broken, Vec::<String>::new(), "with little.yml {config:?}");

@@ -18,6 +18,8 @@ description: A page's own settings, in YAML at its top.
 The built-in theme makes `description` the page's meta description, for
 search engines and link previews, and gives a page without one the site's
 [`description`](../getting-started/configuring.md#the-built-in-themes-settings).
+A page's own `image` and `territory` go over the site's in its
+[link preview](../getting-started/publishing.md#link-previews).
 `search: { enabled: false }` leaves a page out of
 [search](search.md#leaving-pages-out). Any key of your own reaches the theme
 as `page.<key>`, for a theme that shows it.

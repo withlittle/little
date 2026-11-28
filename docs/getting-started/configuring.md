@@ -29,6 +29,9 @@ Each goes under `site`:
 | `name` | `Documentation` | the site's title, in the header and the browser's tab |
 | `description` | none | the meta description of each page without [its own](../writing/frontmatter.md) |
 | `language` | `en` | each page's language, which [search](../writing/search.md) matches words in |
+| `territory` | none | the country a [link preview](publishing.md#link-previews) names after the language, like `US` |
+| `image.url` | none | the image a link preview shows |
+| `image.type`, `width`, `height`, `alt` | none | what a link preview says of the image |
 | `theme.colors.primary` | `"#7c3aed"` | links, markers, the tint of the greys, and the Important [callout](../writing/markdown.md#callouts) |
 | `theme.colors.info`, `success`, `warning`, `danger` | a blue, a green, an amber, and a red | the Note, Tip, Warning, and Caution callouts |
 | `theme.fonts.body` | the system's | the text's `font-family` |

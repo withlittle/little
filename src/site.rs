@@ -5922,15 +5922,183 @@ mod tests {
         let guide = read("guide.html");
         assert!(guide.contains(&meta("All about it")), "{guide}");
         assert!(!guide.contains("Docs that just work"), "{guide}");
-        // The header doesn't show it, so it's only in the meta tag.
+        // The header doesn't show it, so it's only in the head's two tags:
+        // this one, and what a link to the page shows.
         let home = read("index.html");
         assert!(home.contains(&meta("Docs that just work")), "{home}");
-        assert_eq!(home.matches("Docs that just work").count(), 1, "{home}");
+        assert_eq!(home.matches("Docs that just work").count(), 2, "{home}");
 
         fs::write(site.join("little.yml"), "").unwrap();
         build(&site).unwrap();
         let home = read("index.html");
         assert!(!home.contains(r#"<meta name="description""#), "{home}");
+    }
+
+    /// The tags of `page` that say what a link to it shows where it's
+    /// shared, as the built-in theme writes them, each on a line of its own.
+    fn preview(page: &str) -> Vec<&str> {
+        (page.lines().map(str::trim))
+            .filter(|line| {
+                line.starts_with(r#"<meta property="og:"#)
+                    || line.starts_with(r#"<meta name="twitter:"#)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_builtin_theme_says_what_a_link_to_each_page_shows() {
+        let (_tmp, site) = scratch(&[
+            (
+                "little.yml",
+                "site:\n  name: My Project\n  description: Docs that just work\n  \
+                 url: https://example.com/docs\n  territory: US\n  image:\n    \
+                 url: /images/card.jpg\n    type: image/jpeg\n    width: 1200\n    \
+                 height: 630\n    alt: My Project's display image\n  redirects:\n    \
+                 - { to: /guide, from: [/old] }\n",
+            ),
+            ("docs/README.md", "# Home\n"),
+            (
+                "docs/guide.md",
+                "---\ndescription: All about it\nterritory: GB\nimage:\n  \
+                 url: /images/guide.png\n  type: image/png\n  alt: A guide\n---\n# Q&A\n",
+            ),
+        ]);
+        build(&site).unwrap();
+        let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
+
+        // The page's title, as its `<title>` has it, and its whole address,
+        // then what the site sets: its description, its territory, after
+        // its language, and its image, with its address whole too. MiniJinja
+        // writes a `/` and a `'` in text as it writes a `&`.
+        let home = read("index.html");
+        assert!(home.contains("<title>Home · My Project</title>"), "{home}");
+        assert_eq!(
+            preview(&home),
+            [
+                r#"<meta property="og:title" content="Home · My Project">"#,
+                r#"<meta property="og:description" content="Docs that just work">"#,
+                r#"<meta property="og:site_name" content="My Project">"#,
+                r#"<meta property="og:type" content="website">"#,
+                r#"<meta property="og:locale" content="en_US">"#,
+                r#"<meta property="og:url" content="https://example.com/docs/">"#,
+                r#"<meta property="og:image" content="https://example.com/docs/images/card.jpg">"#,
+                r#"<meta property="og:image:type" content="image&#x2f;jpeg">"#,
+                r#"<meta property="og:image:width" content="1200">"#,
+                r#"<meta property="og:image:height" content="630">"#,
+                r#"<meta property="og:image:alt" content="My Project&#x27;s display image">"#,
+                r#"<meta name="twitter:card" content="summary_large_image">"#,
+            ]
+        );
+        // Each key a page sets goes over the site's, so this page's image
+        // is as wide and as tall as the site's.
+        let guide = read("guide.html");
+        assert!(
+            guide.contains("<title>Q&amp;A · My Project</title>"),
+            "{guide}"
+        );
+        assert_eq!(
+            preview(&guide),
+            [
+                r#"<meta property="og:title" content="Q&amp;A · My Project">"#,
+                r#"<meta property="og:description" content="All about it">"#,
+                r#"<meta property="og:site_name" content="My Project">"#,
+                r#"<meta property="og:type" content="website">"#,
+                r#"<meta property="og:locale" content="en_GB">"#,
+                r#"<meta property="og:url" content="https://example.com/docs/guide">"#,
+                r#"<meta property="og:image" content="https://example.com/docs/images/guide.png">"#,
+                r#"<meta property="og:image:type" content="image&#x2f;png">"#,
+                r#"<meta property="og:image:width" content="1200">"#,
+                r#"<meta property="og:image:height" content="630">"#,
+                r#"<meta property="og:image:alt" content="A guide">"#,
+                r#"<meta name="twitter:card" content="summary_large_image">"#,
+            ]
+        );
+        // The 404 page is at no address to share, and a redirect sends its
+        // reader on to a page that is.
+        for page in [NOT_FOUND_FILE, "old/index.html"] {
+            assert_eq!(preview(&read(page)), [""; 0], "{page}");
+        }
+    }
+
+    #[test]
+    fn the_builtin_theme_writes_only_whole_addresses_for_a_link_to_show() {
+        // Without the site's `url`, a page has no whole address, nor has an
+        // image from the root of the site, and a page has a territory only
+        // if it's set.
+        let (_tmp, site) = scratch(&[
+            (
+                "little.yml",
+                "site:\n  language: pt-BR\n  image:\n    url: /images/card.png\n    width: 1200\n",
+            ),
+            ("docs/README.md", "# Home\n"),
+            (
+                "docs/guide.md",
+                "---\nterritory: PT\nimage:\n  url: https://example.org/guide.png\n---\n# Guide\n",
+            ),
+            // A page's image is a group, as the site's is.
+            (
+                "docs/other.md",
+                "---\nimage: /images/other.png\n---\n# Other\n",
+            ),
+        ]);
+        build(&site).unwrap();
+        let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
+        let without_an_image = |title: &str| {
+            [
+                format!(r#"<meta property="og:title" content="{title} · Documentation">"#),
+                r#"<meta property="og:site_name" content="Documentation">"#.to_string(),
+                r#"<meta property="og:type" content="website">"#.to_string(),
+                r#"<meta name="twitter:card" content="summary">"#.to_string(),
+            ]
+        };
+        assert_eq!(preview(&read("index.html")), without_an_image("Home"));
+        assert_eq!(preview(&read("other.html")), without_an_image("Other"));
+        // An image at a whole address is written as it is, and a territory
+        // follows the language alone, without a region of the language's.
+        assert_eq!(
+            preview(&read("guide.html")),
+            [
+                r#"<meta property="og:title" content="Guide · Documentation">"#,
+                r#"<meta property="og:site_name" content="Documentation">"#,
+                r#"<meta property="og:type" content="website">"#,
+                r#"<meta property="og:locale" content="pt_PT">"#,
+                r#"<meta property="og:image" content="https://example.org/guide.png">"#,
+                r#"<meta property="og:image:width" content="1200">"#,
+                r#"<meta name="twitter:card" content="summary_large_image">"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn the_builtin_theme_shows_a_link_the_title_a_theme_gives_its_page() {
+        // A theme that builds on the built-in one, and titles the home page
+        // with the site's name alone.
+        let (_tmp, site) = scratch(&[
+            (
+                "little.yml",
+                "site:\n  theme:\n    source: ./theme\n  name: My Project\n",
+            ),
+            ("docs/README.md", "# Home\n"),
+            ("docs/guide.md", "# Guide\n"),
+            ("theme/little.yml", "site: { theme: { enabled: true } }\n"),
+            (
+                "theme/_templates/home.html",
+                r#"{% extends "default.html" %}{% block title %}{{ site.name }}{% endblock %}"#,
+            ),
+        ]);
+        build(&site).unwrap();
+        let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
+
+        let home = read("index.html");
+        assert!(home.contains("<title>My Project</title>"), "{home}");
+        assert_eq!(
+            preview(&home)[0],
+            r#"<meta property="og:title" content="My Project">"#
+        );
+        assert_eq!(
+            preview(&read("guide.html"))[0],
+            r#"<meta property="og:title" content="Guide · My Project">"#
+        );
     }
 
     #[test]

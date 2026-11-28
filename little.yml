@@ -4,6 +4,14 @@ site:
   name: little
   description: The little static documentation site generator for big things.
   url: https://withlittle.github.io/little
+  # What a link to the manual shows where it's shared: its name and its
+  # description, drawn in the built-in theme's colours.
+  image:
+    url: /images/card.png
+    type: image/png
+    width: 1200
+    height: 630
+    alt: little. The little static documentation site generator for big things.
   # Where the site's source is, so each page can link to its file there.
   repository:
     url: https://github.com/withlittle/little
