@@ -165,8 +165,9 @@ VitePress and mdBook write none.
   image that isn't in the built site is warned of, by the pages that name
   it. One at the site's own `url` is looked for in the destination, as a
   link to the site's own `url` is.
-- "Link previews", in "Publishing", documents the settings, and "Making a
-  theme" the tags.
+- The manual has an image of its own, `docs/images/card.png`: its name and
+  description, drawn in the built-in theme's colours. "Link previews", in
+  "Publishing", documents the settings, and "Making a theme" the tags.
 - It isn't a breaking change: how the built-in theme's pages are written
   isn't public
   ([0051](./0051-semantic-versioning-and-conventional-commits.md)). It's a
