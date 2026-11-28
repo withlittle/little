@@ -90,6 +90,11 @@ VitePress and mdBook write none.
   ([0090](./0090-a-plugin-for-sitemaps.md)), though every site has the
   theme, and a site that's just started has no address yet; or the tags
   that need a whole address left out.
+- **An image that isn't there:** lychee reads the links in a page's
+  `href`s and `src`s, not in a `<meta>`'s `content`, so a mistyped
+  `image.url` builds without a warning, and shows as a preview with no
+  image, somewhere its author isn't looking. little reads the tag itself,
+  for the link check; or the image goes unchecked.
 - **A card drawn for each page,** with its title on it: in the theme,
   which can't draw; in little, with fonts and a rasteriser in every
   site's binary; or in a plugin, later.
@@ -156,6 +161,10 @@ VitePress and mdBook write none.
   what `og:image` says; no `twitter:title`, `twitter:description`, or
   `twitter:image`, which X reads from the Open Graph tags; and no
   `article` type.
+- The link check reads each page's `og:image`, as it reads a link, so an
+  image that isn't in the built site is warned of, by the pages that name
+  it. One at the site's own `url` is looked for in the destination, as a
+  link to the site's own `url` is.
 - "Link previews", in "Publishing", documents the settings, and "Making a
   theme" the tags.
 - It isn't a breaking change: how the built-in theme's pages are written
@@ -180,6 +189,12 @@ VitePress and mdBook write none.
   theme keeps its previews only if the new one reads them.
 - MiniJinja writes the `/` of a `type` as `&#x2f;`, as it does any `/` in
   text, which whatever parses the page reads as a `/`.
+- A build is no slower for it, though the link check opens each page once
+  more, to read its `<head>`. On the site `scripts/bench.sh` makes, of
+  2,041 pages, two builds took 7.5 and 7.8 s before, and 7.6 and 8.1 s
+  after, and their links were checked in 3.5 and 3.9 s before, and 3.7 and
+  3.8 s after, on an Apple silicon Mac: no more than one run differs from
+  the next.
 - Limits, for now:
   - nothing checks an image's `type`, `width`, or `height` against its
     file, or that an app can draw it: none draws an SVG;
@@ -192,5 +207,5 @@ VitePress and mdBook write none.
   - on a site with versions
     ([0040](./0040-versions-from-git-refs.md)), an image from the root of
     the site is each version's own file, so a version from a ref that
-    hasn't the file names one that isn't there. An image at a whole
-    address is the same in each.
+    hasn't the file names one that isn't there, which the link check
+    warns of. An image at a whole address is the same in each.
