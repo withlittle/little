@@ -162,6 +162,33 @@ version has a file of its own at that path.
 A theme's CSS can't use the filters, so link to fonts and images from a
 stylesheet relative to it, like `url(fonts/inter.woff2)`.
 
+## Link previews
+
+Where a link to a page is shared, it shows what the page's
+[Open Graph](https://ogp.me/) tags say, so write them in your template's
+`<head>`:
+
+```html
+<meta property="og:title" content="{{ page.title }} · {{ site.name }}">
+<meta property="og:type" content="website">
+{% if site.url %}
+<meta property="og:url" content="{{ page.url | absolute_url }}">
+{% if site.image and site.image.url %}
+<meta property="og:image" content="{{ site.image.url | url | absolute_url }}">
+{% endif %}
+{% endif %}
+```
+
+A preview takes only whole addresses, which a site without a `url` hasn't.
+`site.image` is a
+[key of the site's own](../reference/settings.md#your-own-settings), not
+one of little's. It's what the built-in theme
+[reads](../getting-started/publishing.md#link-previews), with
+`site.territory`, and each page's own `image` and `territory`, so a theme
+that reads them too suits a site as it is. The built-in theme's
+[`default.html`](https://github.com/withlittle/little/blob/main/theme/_templates/default.html)
+writes them all.
+
 ## A search box
 
 To give your theme a search box, set `search.enabled` to `true` in its

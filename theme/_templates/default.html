@@ -55,6 +55,47 @@
   <title>{% block title %}{{ page.title }} · {{ site.name }}{% endblock %}</title>
   {% set description = page.description or site.description %}
   {% if description %}<meta name="description" content="{{ description }}">{% endif %}
+  {#- What a link to the page shows where it's shared, as the Open Graph
+      tags that chat and social apps read: its title, as the `title` block
+      writes it, and its description. They're near the top, as some apps
+      read only the start of a page. The 404 page is at no address to
+      share. #}
+  {%- if page.type != "404" %}
+  <meta property="og:title" content="{{ self.title() }}">
+  {%- if description %}
+  <meta property="og:description" content="{{ description }}">
+  {%- endif %}
+  <meta property="og:site_name" content="{{ site.name }}">
+  <meta property="og:type" content="website">
+  {#- The site's language, without a region of its own, then the
+      territory, the site's or the page's own, like en_US. #}
+  {%- set territory = page.territory or site.territory %}
+  {%- if territory %}
+  <meta property="og:locale" content="{{ site.language | default('en') | split('-') | first }}_{{ territory }}">
+  {%- endif %}
+  {#- A preview takes only whole addresses, which need the site's `url`. #}
+  {%- if site.url %}
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  {%- endif %}
+  {#- The site's image, and what the site says of it, with each key a page
+      sets going over the site's. Its `url` is from the root of the site,
+      like the theme's own URLs, or a whole address. #}
+  {%- set site_image = site.image if site.image is mapping else {} %}
+  {%- set page_image = page.image if page.image is mapping else {} %}
+  {%- set image = (page_image.url or site_image.url) | url | absolute_url %}
+  {%- set has_image = image is string and (image is startingwith("https://") or image is startingwith("http://")) %}
+  {%- if has_image %}
+  <meta property="og:image" content="{{ image }}">
+  {%- for key in ["type", "width", "height", "alt"] %}
+  {%- set value = page_image[key] or site_image[key] %}
+  {%- if value %}
+  <meta property="og:image:{{ key }}" content="{{ value }}">
+  {%- endif %}
+  {%- endfor %}
+  {%- endif %}
+  {#- X draws the image large only where a page asks it to. #}
+  <meta name="twitter:card" content="{{ 'summary_large_image' if has_image else 'summary' }}">
+  {%- endif %}
   {# page.source.url is the page's own file, copied beside it: for a page
      written in Markdown, the page as Markdown, for whatever reads that
      better than HTML. #}

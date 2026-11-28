@@ -102,9 +102,10 @@ themes it builds on, as the build would use them, each by its path, like
 `_templates/default.html`, sorted.
 
 It gives back the files the site is built with, so it can change a
-template, like adding Open Graph tags to its `<head>`, add a stylesheet, or
-leave a file out. Each must be in `_templates/`, `_static/`, or `_sass/`,
-as in a [theme's folder](../themes/making-a-theme.md), at a path as for
+template, like adding an analytics script to its `<head>`, add a
+stylesheet, or leave a file out. Each must be in `_templates/`,
+`_static/`, or `_sass/`, as in a
+[theme's folder](../themes/making-a-theme.md), at a path as for
 [`files`](#files), and `_templates/default.html` must stay.
 
 ## files
