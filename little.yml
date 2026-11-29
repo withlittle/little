@@ -4,14 +4,24 @@ site:
   name: little
   description: The little static documentation site generator for big things.
   url: https://withlittle.github.io/little
-  # What a link to the manual shows where it's shared: its name and its
-  # description, drawn in the built-in theme's colours.
+  # little's logo, an elephant, as nothing is less little: in the header, in
+  # an ink for a light page, and another for a dark one.
+  logo:
+    url: /images/logo.svg
+    dark:
+      url: /images/logo-dark.svg
+  # And in a browser's tab, in the ink the system's light or dark asks for,
+  # which the file chooses itself.
+  icon:
+    url: /images/icon.svg
+    type: image/svg+xml
+  # What a link to the manual shows where it's shared: the elephant again.
   image:
-    url: /images/card.png
-    type: image/png
+    url: /images/card.jpg
+    type: image/jpeg
     width: 1200
     height: 630
-    alt: little. The little static documentation site generator for big things.
+    alt: little's logo, a white elephant, on a teal gradient
   # Where the site's source is, so each page can link to its file there.
   repository:
     url: https://github.com/withlittle/little
