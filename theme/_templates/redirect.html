@@ -17,9 +17,9 @@
   <title>{{ page.redirect.title | default('Redirecting') }} · {{ site.name }}</title>
   {# The page it leads to, whichever heading it leads to there. #}
   <link rel="canonical" href="{{ page.redirect.url | split('#') | first | absolute_url }}">
-  <meta http-equiv="refresh" content="0; url={{ page.redirect.url | safe }}">
+  <meta http-equiv="refresh" content="0; url={{ page.redirect.url }}">
 </head>
 <body>
-  <p>This page has moved to <a href="{{ page.redirect.url | safe }}">{{ page.redirect.title or page.redirect.url | safe }}</a>.</p>
+  <p>This page has moved to <a href="{{ page.redirect.url }}">{{ page.redirect.title or page.redirect.url }}</a>.</p>
 </body>
 </html>

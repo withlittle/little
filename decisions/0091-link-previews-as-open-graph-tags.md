@@ -1,6 +1,8 @@
 # 0091 — Link previews, as Open Graph tags
 
-- Status: accepted
+- Status: accepted; amended by
+  [0092](./0092-a-slash-in-a-template-as-its-written.md), which writes the
+  `/` of a `type`, and of any other text, as it is
 - Date: 2026-11-29
 
 ## Context

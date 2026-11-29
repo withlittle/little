@@ -5968,8 +5968,8 @@ mod tests {
 
         // The page's title, as its `<title>` has it, and its whole address,
         // then what the site sets: its description, its territory, after
-        // its language, and its image, with its address whole too. MiniJinja
-        // writes a `/` and a `'` in text as it writes a `&`.
+        // its language, and its image, with its address whole too. A `/` is
+        // written as it is, and a `'` as a `&` is.
         let home = read("index.html");
         assert!(home.contains("<title>Home · My Project</title>"), "{home}");
         assert_eq!(
@@ -5982,7 +5982,7 @@ mod tests {
                 r#"<meta property="og:locale" content="en_US">"#,
                 r#"<meta property="og:url" content="https://example.com/docs/">"#,
                 r#"<meta property="og:image" content="https://example.com/docs/images/card.jpg">"#,
-                r#"<meta property="og:image:type" content="image&#x2f;jpeg">"#,
+                r#"<meta property="og:image:type" content="image/jpeg">"#,
                 r#"<meta property="og:image:width" content="1200">"#,
                 r#"<meta property="og:image:height" content="630">"#,
                 r#"<meta property="og:image:alt" content="My Project&#x27;s display image">"#,
@@ -6006,7 +6006,7 @@ mod tests {
                 r#"<meta property="og:locale" content="en_GB">"#,
                 r#"<meta property="og:url" content="https://example.com/docs/guide">"#,
                 r#"<meta property="og:image" content="https://example.com/docs/images/guide.png">"#,
-                r#"<meta property="og:image:type" content="image&#x2f;png">"#,
+                r#"<meta property="og:image:type" content="image/png">"#,
                 r#"<meta property="og:image:width" content="1200">"#,
                 r#"<meta property="og:image:height" content="630">"#,
                 r#"<meta property="og:image:alt" content="A guide">"#,

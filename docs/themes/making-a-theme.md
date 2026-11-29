@@ -46,7 +46,7 @@ Each gets the site's settings as `site`, with its nav as
     <ul>
       {% for item in site.navigation.items recursive %}
       <li>
-        {% if item.url %}<a href="{{ item.url | safe }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
+        {% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
         {% if item.children %}<ul>{{ loop(item.children) }}</ul>{% endif %}
       </li>
       {% endfor %}
@@ -77,9 +77,8 @@ no 404 page, so the host shows its own. In one, show `page.title` and
 Templates can `{% extends %}` and `{% include %}` each other, in subfolders
 of `_templates/` too, so `default.html` can be a layout that the others
 extend. Write the page's HTML as `{{ page.content | safe }}`, or it's
-escaped. MiniJinja escapes each `/` too, as `&#x2f;`, so write the URLs
-little gives you with `safe` as well, like `{{ item.url | safe }}`. The
-[`url` and `absolute_url` filters](#urls-in-a-theme) need none.
+escaped, as everything else a template prints is: its `&`, `<`, `>`, and
+quotes, but not its `/`, so a URL needs no `safe`.
 
 ## Static files
 
@@ -238,10 +237,10 @@ from, to send the reader on to `page.redirect.url`:
   <title>{{ site.name }}</title>
   <meta name="robots" content="noindex">
   <link rel="canonical" href="{{ page.redirect.url | absolute_url }}">
-  <meta http-equiv="refresh" content="0; url={{ page.redirect.url | safe }}">
+  <meta http-equiv="refresh" content="0; url={{ page.redirect.url }}">
 </head>
 <body>
-  <a href="{{ page.redirect.url | safe }}">{{ page.redirect.title or "This page has moved" }}</a>
+  <a href="{{ page.redirect.url }}">{{ page.redirect.title or "This page has moved" }}</a>
 </body>
 </html>
 ```
@@ -249,8 +248,8 @@ from, to send the reader on to `page.redirect.url`:
 The `<meta http-equiv="refresh">` sends the reader on at once, with no
 script, and the link is for a browser that doesn't follow it.
 `page.redirect.url` already has the path of the site's `url`, unless it's
-another site's address, so write it with `safe`. `page.redirect.title` is
-the title of the page it leads to, if it's one of the site's.
+another site's address. `page.redirect.title` is the title of the page it
+leads to, if it's one of the site's.
 
 A theme without a `redirect.html` writes no redirects, and `little build`
 warns of a site that lists some.
@@ -268,7 +267,7 @@ one being built:
 <nav aria-label="Versions">
   <ul>
     {% for version in page.versions %}
-    <li><a href="{{ version.url | safe }}"{% if version.title == site.version %} aria-current="true"{% endif %}>{{ version.title }}</a></li>
+    <li><a href="{{ version.url }}"{% if version.title == site.version %} aria-current="true"{% endif %}>{{ version.title }}</a></li>
     {% endfor %}
   </ul>
 </nav>
@@ -277,8 +276,8 @@ one being built:
 
 A site without `versions` has no `site.versions`, `site.version`, or
 `page.versions`, and one with a single version needs no menu. Each `url`
-already has the path of the site's `url`, so write it with `safe`, not
-through the `url` filter.
+already has the path of the site's `url`, so don't put it through the `url`
+filter.
 
 Each entry has the keys it's written with in `versions`, like `ref`, and
 any of your own, like `released`, for the theme to show. little sets its
@@ -295,15 +294,14 @@ better than HTML:
 
 ```html
 {% if page.source.url and page.source.url is endingwith(".md") %}
-<link rel="alternate" type="text/markdown" href="{{ page.source.url | safe }}">
+<link rel="alternate" type="text/markdown" href="{{ page.source.url }}">
 {% endif %}
 ```
 
 Test for it first: the 404 page has none, nor has a redirect, a page whose
 `source` is off, or most pages a plugin adds. A page in another format has
 its own file, like a notebook's `.ipynb`, or the OpenAPI document a page is
-made from. The URL already has the path of the site's `url`, so write it
-with `safe`.
+made from. The URL already has the path of the site's `url`.
 
 ## When a page last changed
 
