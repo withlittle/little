@@ -186,8 +186,10 @@ it, and `favicon`. VitePress has `logo`, as a path, or as `light` and
 - A site without a logo looks as it did. Its header, at 320px, 360px,
   390px, 430px, and 1280px wide, and its drawer, at 320px and 390px, with
   a short name and with "Quantum Computing Applications", with and without
-  a menu of versions, are the same to the pixel in Chrome and WebKit,
-  before and after.
+  a menu of versions, are the same to the pixel in WebKit, before and
+  after, and so is its drawer in Chrome. Chrome's screenshots of its
+  header differ in five pixels at most, in the places where two
+  screenshots of one build differ.
 - Beside a logo, a name has less room, by the logo's width and a gap: at
   320px wide, beside the elephant, that long name keeps its first word,
   and is cut short in its second.
