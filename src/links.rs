@@ -1438,12 +1438,16 @@ mod tests {
 
     #[test]
     fn finds_no_broken_links_in_the_built_in_theme() {
-        // With the image a preview of a link to each of its pages shows.
+        // With the image a preview of a link to each of its pages shows,
+        // then with the site's logos and its icon.
         let image = "  image:\n    url: /images/card.png\n";
+        let logo = "  logo:\n    url: /images/logo.svg\n    dark:\n      \
+                    url: /images/logo-dark.svg\n  icon:\n    url: /images/icon.svg\n";
         for config in [
             "",
             "site:\n  url: https://withlittle.github.io/little\n",
             &format!("site:\n  url: https://withlittle.github.io/little\n{image}"),
+            &format!("site:\n  url: https://withlittle.github.io/little\n{image}{logo}"),
         ] {
             let broken = broken_links(
                 Scope::Internal,
@@ -1454,10 +1458,43 @@ mod tests {
                     ("docs/guide/install.md", "# Install\n\n## From source\n"),
                     ("docs/about.md", "# About\n"),
                     ("docs/images/card.png", "png"),
+                    ("docs/images/logo.svg", "svg"),
+                    ("docs/images/logo-dark.svg", "svg"),
+                    ("docs/images/icon.svg", "svg"),
                 ],
             );
             assert_eq!(broken, Vec::<String>::new(), "with little.yml {config:?}");
         }
+    }
+
+    #[test]
+    fn finds_a_logo_and_an_icon_that_arent_there_in_the_built_in_theme() {
+        // The built-in theme shows a site's logo in an `<img>`, and names
+        // its icon in a `<link>`, each of which lychee reads, so one that
+        // isn't in the built site is warned of, as any link from the theme
+        // is: as a reader follows it, by the pages it's on, the 404 page
+        // among them.
+        let broken = broken_links(
+            Scope::Internal,
+            &[
+                (
+                    "little.yml",
+                    "site:\n  url: https://example.com/proj\n  logo:\n    \
+                     url: /images/logo.svg\n    dark:\n      url: /images/lgoo-dark.svg\n  \
+                     icon:\n    url: /images/icno.svg\n",
+                ),
+                ("docs/README.md", "# Home\n"),
+                ("docs/images/logo.svg", "svg"),
+            ],
+        );
+        let on = "docs/README.md, the 404 page";
+        assert_eq!(
+            broken,
+            [
+                format!("broken link /proj/images/icno.svg in {on}: {NOT_FOUND}"),
+                format!("broken link /proj/images/lgoo-dark.svg in {on}: {NOT_FOUND}"),
+            ]
+        );
     }
 
     #[test]

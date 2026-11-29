@@ -5,7 +5,9 @@
   `/` of a `type`, and of any other text, as it is, and by
   [0093](./0093-a-sites-language-and-territory-from-little.md), which has
   little default `territory`, as `US`, writes it in `<html lang>` too, and
-  gives the 404 page the tags
+  gives the 404 page the tags, and by [0094](./0094-a-sites-logo-and-icon.md),
+  which gives the manual little's logo for its image, as
+  `docs/images/card.jpg`
 - Date: 2026-11-29
 
 ## Context

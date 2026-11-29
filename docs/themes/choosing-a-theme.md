@@ -54,8 +54,11 @@ Everything but search works without JavaScript. The theme's script only
 adds to it, like the buttons to choose light or dark and to
 [copy code](../writing/code.md#copying-code).
 
-To give it your colours, fonts, and corners, set them in
-[`little.yml`](../getting-started/configuring.md#choosing-colours-and-fonts).
+To give it your
+[logo and icon](../getting-started/configuring.md#choosing-a-logo-and-an-icon),
+and your
+[colours, fonts, and corners](../getting-started/configuring.md#choosing-colours-and-fonts),
+set them in `little.yml`.
 
 To restyle it further, [build a theme on it](#building-on-another-theme),
 and link a stylesheet of your own from a copy of its

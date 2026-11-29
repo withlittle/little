@@ -1,6 +1,7 @@
 # 0086 — The built-in theme's design system
 
-- Status: accepted
+- Status: accepted; amended by [0094](./0094-a-sites-logo-and-icon.md),
+  which makes a site's logo and its icon settings
 - Date: 2026-11-23
 - Amends: [0033](./0033-the-built-in-themes-design.md),
   [0038](./0038-the-built-in-themes-page-and-tables.md),

@@ -5,7 +5,9 @@
   phone, where the menu of versions goes below it, and by
   [0068](./0068-the-sites-description-as-a-meta-description.md), which
   takes the description out of the header, so the name has all the room
-  the buttons leave
+  the buttons leave, and by [0094](./0094-a-sites-logo-and-icon.md), which
+  puts a site's logo before its name, in a row, where the name wraps and
+  is cut short as it did
 - Date: 2026-10-11
 - Amends: [0033](./0033-the-built-in-themes-design.md)
 

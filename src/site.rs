@@ -3654,6 +3654,78 @@ mod tests {
     }
 
     #[test]
+    fn a_site_sets_the_built_in_themes_logo_and_icon() {
+        // A site with neither has its name alone, in its header and in the
+        // drawer its nav is on a phone, and no icon.
+        let (_tmp, site) = scratch(&[
+            ("docs/README.md", "# Home\n"),
+            ("docs/guide.md", "# Guide\n"),
+        ]);
+        let read = |path: &str| {
+            build(&site).unwrap();
+            fs::read_to_string(site.join("dist").join(path)).unwrap()
+        };
+        let page = read("index.html");
+        let name = r#"<a class="brand" href="/"><span class="brand-name">Documentation</span></a>"#;
+        assert_eq!(page.matches(name).count(), 2, "{page}");
+        assert!(!page.contains("<img"), "{page}");
+        assert!(!page.contains(r#"rel="icon""#), "{page}");
+
+        // Each `url` is from the root of the site, so it gets the path of
+        // the site's `url`, as the theme's own URLs do. A logo for a dark
+        // page goes beside the site's, for the stylesheet to show one of,
+        // and the name beside them says whose they are.
+        let both = "site:\n  url: https://example.com/docs\n  logo:\n    \
+                    url: /images/logo.svg\n    dark:\n      url: /images/logo-dark.svg\n  \
+                    icon:\n    url: /images/icon.svg\n    type: image/svg+xml\n";
+        write(&site, &[("little.yml", both)]);
+        let icon = r#"<link rel="icon" href="/docs/images/icon.svg" type="image/svg+xml">"#;
+        let brand = concat!(
+            r#"<a class="brand" href="/docs/">"#,
+            r#"<img class="brand-logo brand-logo-light" src="/docs/images/logo.svg" alt="">"#,
+            r#"<img class="brand-logo brand-logo-dark" src="/docs/images/logo-dark.svg" alt="">"#,
+            r#"<span class="brand-name">Documentation</span></a>"#,
+        );
+        // The 404 page is served at any URL, and has them too.
+        for path in ["index.html", NOT_FOUND_FILE] {
+            let page = read(path);
+            assert_eq!(page.matches(icon).count(), 1, "{page}");
+            assert_eq!(page.matches(brand).count(), 2, "{page}");
+        }
+
+        // A logo that reads on a light page and a dark one is the site's
+        // only one. A whole address is written as it is, and an icon
+        // needn't say what type it is.
+        let one = "site:\n  logo:\n    url: https://example.org/logo.png\n  \
+                   icon:\n    url: /favicon.ico\n";
+        write(&site, &[("little.yml", one)]);
+        let page = read("index.html");
+        assert!(
+            page.contains(r#"<link rel="icon" href="/favicon.ico">"#),
+            "{page}"
+        );
+        let brand = concat!(
+            r#"<a class="brand" href="/">"#,
+            r#"<img class="brand-logo" src="https://example.org/logo.png" alt="">"#,
+            r#"<span class="brand-name">Documentation</span></a>"#,
+        );
+        assert_eq!(page.matches(brand).count(), 2, "{page}");
+
+        // Each is a group, as the site's `image` is, so a URL in its place
+        // is passed over, and so is a logo for a dark page alone.
+        for passed_over in [
+            "site:\n  logo: /images/logo.svg\n  icon: /images/icon.svg\n",
+            "site:\n  logo:\n    dark:\n      url: /images/logo-dark.svg\n",
+        ] {
+            write(&site, &[("little.yml", passed_over)]);
+            let page = read("index.html");
+            assert_eq!(page.matches(name).count(), 2, "{page}");
+            assert!(!page.contains("<img"), "{page}");
+            assert!(!page.contains(r#"rel="icon""#), "{page}");
+        }
+    }
+
+    #[test]
     fn builds_with_a_theme_that_builds_on_another() {
         let (_tmp, site) = scratch(&[
             (
