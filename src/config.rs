@@ -76,6 +76,12 @@
 //!
 //! `error` holds the `title` and `description` of the 404 page.
 //!
+//! `generator` holds what built the site, for a theme to say: little's
+//! `name`, the `url` of its manual, and its `version`, which isn't written
+//! in `src/little.yml`: little sets it beside them, from its `Cargo.toml`.
+//! Its `enabled` is `false` for a site that doesn't say what built it, whose
+//! theme gets none of the three (see `site`).
+//!
 //! `redirects` lists the site's redirects, each with `to`, the URL it leads
 //! to, and `from`, the URLs that lead there, where a page used to be, which
 //! the build writes a page at, to send its reader on (see `site`). One whose
@@ -159,6 +165,10 @@ pub struct Config {
     /// The site's redirects, from `site.redirects`, in the order they're
     /// listed: one for each URL an entry is `from`.
     pub redirects: Vec<Redirect>,
+    /// Whether the site says what built it, from `site.generator.enabled`:
+    /// if not, its theme gets none of `site.generator`'s `name`, `url`, and
+    /// `version`.
+    pub generator: bool,
     /// little's defaults for `site`, with the settings of each theme over
     /// them: what a version of the site from a git ref puts the `source` and
     /// `navigation.items` of its own little.yml over.
@@ -684,10 +694,18 @@ fn level(cfg: Mapping, file: &str) -> Result<Level> {
 
 /// little's built-in defaults: level 1 of the cascade. They live in
 /// `src/little.yml`, compiled into the binary so little stays a single file
-/// with nothing to install alongside it.
+/// with nothing to install alongside it. One isn't written there:
+/// `site.generator.version`, little's own version, which is `Cargo.toml`'s,
+/// so a release raises it in one place.
 fn builtin_defaults() -> Level {
     let cfg = parse_config(include_str!("little.yml")).expect("src/little.yml holds settings");
-    level(cfg, "src/little.yml").expect("src/little.yml holds `site` and `page`")
+    let mut defaults =
+        level(cfg, "src/little.yml").expect("src/little.yml holds `site` and `page`");
+    let generator = (defaults.site.get_mut("generator"))
+        .and_then(Value::as_mapping_mut)
+        .expect("src/little.yml holds `site.generator`");
+    generator.insert("version".into(), env!("CARGO_PKG_VERSION").into());
+    defaults
 }
 
 /// The built-in theme's settings, from `theme/little.yml`, compiled in too.
@@ -931,6 +949,7 @@ fn settle(
     let plugins = plugins(&site, site_dir)?;
     let versions = versions(&site, &plugins)?;
     let redirects = redirects(&site)?;
+    let generator = generator(&site)?;
     error_page(&site)?;
     colors(&site)?;
     Ok(Config {
@@ -951,6 +970,7 @@ fn settle(
         plugins,
         versions,
         redirects,
+        generator,
         beneath,
     })
 }
@@ -1887,6 +1907,21 @@ fn error_page(site: &Mapping) -> Result<()> {
     Ok(())
 }
 
+/// Whether the site says what built it, from `site.generator.enabled`. The
+/// group's other settings, the `name`, `url`, and `version` of what built
+/// it, are a theme's to write, so little reads none of them. YAML reads
+/// `yes` and `"true"` as text, not `true`, so they're errors rather than a
+/// guess, as for `site.search`.
+fn generator(site: &Mapping) -> Result<bool> {
+    match group(site, "generator", "like `enabled: false`")?.get("enabled") {
+        Some(Value::Bool(enabled)) => Ok(*enabled),
+        _ => bail!(
+            "`site.generator.enabled` must be `true`, for the site to say what built it, or \
+             `false`"
+        ),
+    }
+}
+
 /// Resolve a path a config names against `dir`: an absolute path is just that
 /// path. Tidied, so a site in `.` that sets `./docs` shows it as `./docs`.
 fn resolve(dir: &Path, path: &str) -> PathBuf {
@@ -2199,9 +2234,12 @@ mod tests {
             panic!("`site` should hold settings");
         };
         settings.shift_remove("markdown");
+        // little's own version is the one it's built as.
+        let version = env!("CARGO_PKG_VERSION");
         assert_eq!(
             serde_yaml::to_string(&groups).unwrap(),
-            "site:\n  \
+            format!(
+                "site:\n  \
                language: en\n  \
                territory: US\n  \
                source:\n    directory: ./docs\n    exclude: []\n  \
@@ -2213,6 +2251,8 @@ mod tests {
                search:\n    enabled: false\n    exclude: []\n  \
                error:\n    title: Page not found\n    \
                description: The page you are looking for could not be found.\n  \
+               generator:\n    enabled: true\n    name: little\n    \
+               url: https://withlittle.github.io/little/\n    version: {version}\n  \
                name: My Docs\n  \
                footer:\n    note: Company\n    links: true\n\
              page:\n  \
@@ -2224,6 +2264,7 @@ mod tests {
                source:\n    enabled: true\n  \
                author: Company\n  \
                layout: wide\n"
+            )
         );
 
         // A theme can build on little's built-in theme, too.
@@ -2931,6 +2972,55 @@ mod tests {
             assert_eq!(
                 message,
                 "`site.error` must be its settings, like `title: Page not found`"
+            );
+        }
+    }
+
+    #[test]
+    fn a_site_says_what_built_it_unless_it_turns_that_off() {
+        let (_tmp, site) = scratch(&[
+            ("theme/_templates/default.html", ""),
+            ("theme/little.yml", "site: { generator: { name: Ours } }\n"),
+        ]);
+        let generator = |site_cfg: &str| {
+            std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
+            let cfg = load(&site).unwrap();
+            let text = |key: &str| get(&cfg.site, key).unwrap_or_default().to_string();
+            let named = (text("generator.name"), text("generator.version"));
+            (cfg.generator, named)
+        };
+        let named = |name: &str, version: &str| (name.to_string(), version.to_string());
+
+        // little names itself, with its own version, a theme can change
+        // either, and a site has the last word, on whether it's said at all,
+        // too. The config keeps what's said, for `little config` to print.
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(generator(""), (true, named("little", version)));
+        assert_eq!(generator(IN_THEME), (true, named("Ours", version)));
+        let site_cfg = format!("{IN_THEME}  generator:\n    version: \"2\"\n");
+        assert_eq!(generator(&site_cfg), (true, named("Ours", "2")));
+        let site_cfg = format!("{IN_THEME}  generator:\n    enabled: false\n");
+        assert_eq!(generator(&site_cfg), (false, named("Ours", version)));
+
+        // YAML reads `no` and a quoted `"false"` as text, not `false`.
+        for value in [" no", " \"false\"", " 0", "", " {}"] {
+            let message = error(
+                &site,
+                &format!("site:\n  generator:\n    enabled:{value}\n"),
+            );
+            assert_eq!(
+                message,
+                "`site.generator.enabled` must be `true`, for the site to say what built it, \
+                 or `false`"
+            );
+        }
+        // A value where its settings go, like `false`, isn't them, nor is
+        // nothing.
+        for value in [" false", " little", ""] {
+            let message = error(&site, &format!("site:\n  generator:{value}\n"));
+            assert_eq!(
+                message,
+                "`site.generator` must be its settings, like `enabled: false`"
             );
         }
     }
@@ -3925,6 +4015,14 @@ mod tests {
         // The 404 page says what it is.
         assert_eq!(get(&site, "error.title"), Some("Page not found"));
         assert!(get(&site, "error.description").is_some());
+        // A site says what built it: little, whose manual is at its `url`,
+        // and whose version is Cargo.toml's, which a release raises.
+        assert_eq!(value(&site, "generator.enabled"), Some(&true.into()));
+        assert_eq!(get(&site, "generator.name"), Some("little"));
+        let manual = "https://withlittle.github.io/little/";
+        assert_eq!(get(&site, "generator.url"), Some(manual));
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(get(&site, "generator.version"), Some(version));
         // Every page has each thing little works out for it, with every
         // heading but its `#` title in its table of contents, and is in
         // search unless the site leaves it out. Any other key is a theme's

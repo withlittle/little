@@ -58,6 +58,9 @@ any of them:
 | `serve.host` | `127.0.0.1` | the host `little serve` [serves at](commands.md#choosing-where-to-serve) |
 | `serve.port` | `8080` | the port it serves on |
 | `error.title`, `error.description` | `Page not found`, and a line that says so | what the [404 page](../getting-started/publishing.md#a-404-page) says |
+| `generator.enabled` | `true` | whether the site [says what built it](../getting-started/configuring.md#saying-what-built-the-site) |
+| `generator.name`, `generator.url` | `little`, and this manual's address | what a theme says built the site, and where it links to |
+| `generator.version` | little's own version | the version a theme says built it |
 | `built` | when the build starts | when a theme says the site was [built](template-data.md#dates) |
 | `modified` | when the site's newest commit was made | when a theme says the site [last changed](template-data.md#dates) |
 

@@ -23,6 +23,7 @@ both work.
 | `site.search.enabled` | Whether the site's [indexed for search](../writing/search.md), so a theme shows its search box |
 | `site.version` | On a site with [versions](../writing/versions.md), the `title` of the one being built, like `1.4`. A `version` under `site` in `little.yml` replaces it |
 | `site.versions` | Each entry in `versions`, as it's written, with its home page's `url`, and `root`, for a [menu of versions](../themes/making-a-theme.md#a-menu-of-versions) |
+| `site.generator` | [What built the site](../themes/making-a-theme.md#what-built-the-site): its `name`, `url`, and `version`, like `little`, `https://withlittle.github.io/little/`, and `0.4.0`, and `enabled`. A site that turns it off has none of the three |
 | `site.built` | When the site was [built](#dates), like `2026-11-19T02:37:42Z`, for a [copyright notice](../themes/making-a-theme.md#a-copyright-notice) |
 | `site.modified` | When the site [last changed](#dates), as git has it |
 

@@ -61,7 +61,9 @@ names a few and counts the rest. To fail the build on a broken link, use
 `little serve` checks only the links within the site, so a save doesn't
 wait for other sites. `little build` checks links to other sites every
 time: without a network, each one warns, and a site that turns link
-checkers away can warn of a link that works.
+checkers away can warn of a link that works. The built-in theme's link to
+this manual, in each page's footer, is one of them, unless you
+[turn it off](../getting-started/configuring.md#saying-what-built-the-site).
 
 little doesn't check:
 

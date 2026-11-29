@@ -14,6 +14,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex">
+  {#- What built the site, as each page says it. #}
+  {%- if site.generator.enabled %}
+  <meta name="generator" content="{{ site.generator.name }} {{ site.generator.version }}">
+  {%- endif %}
   <title>{{ page.redirect.title | default('Redirecting') }} · {{ site.name }}</title>
   {# The page it leads to, whichever heading it leads to there. #}
   <link rel="canonical" href="{{ page.redirect.url | split('#') | first | absolute_url }}">

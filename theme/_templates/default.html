@@ -118,6 +118,13 @@
   {%- endif %}
   {#- X draws the image large only where a page asks it to. #}
   <meta name="twitter:card" content="{{ 'summary_large_image' if has_image else 'summary' }}">
+  {#- What built the site, as `site.generator` names it: its `name` and its
+      `version`, as `little --version` prints them, for whoever reads a
+      page's source, and whatever counts the sites a generator builds. A
+      site that doesn't say turns it off, with the group's `enabled`. #}
+  {%- if site.generator.enabled %}
+  <meta name="generator" content="{{ site.generator.name }} {{ site.generator.version }}">
+  {%- endif %}
   {# page.source.url is the page's own file, copied beside it: for a page
      written in Markdown, the page as Markdown, for whatever reads that
      better than HTML. #}
@@ -348,10 +355,14 @@
       {% endif %}
     </main>
 
-    {# Under the page, beside the nav, where it's a column. #}
+    {# Under the page, beside the nav, where it's a column: what built the
+       site, as `site.generator` names it, with a link to it. A site that
+       doesn't say what built it has no footer. #}
+    {% if site.generator.enabled %}
     <footer class="site-footer">
-      <p>Built with little</p>
+      <p>Built with <a href="{{ site.generator.url }}">{{ site.generator.name }}</a></p>
     </footer>
+    {% endif %}
   </div>
 </body>
 </html>
