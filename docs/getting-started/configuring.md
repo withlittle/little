@@ -43,6 +43,7 @@ Each goes under `site`:
 | `theme.radius` | `0.5rem` | how round corners are |
 | `search.enabled` | `true` | the [search](../writing/search.md) box in the header, and its index |
 | `repository.url` | none | links to the [repository](#choosing-the-sites-repository), and to each page's file in it |
+| `generator.enabled` | `true` | the line in the footer, and the tag in each page, that [say what built the site](#saying-what-built-the-site) |
 
 ## Choosing the site's language
 
@@ -171,3 +172,20 @@ page:
 A page's [frontmatter](../writing/frontmatter.md#frontmatter-wins) can turn
 its own links off, or change a link's `url`, on a page that's generated
 from something else.
+
+## Saying what built the site
+
+The built-in theme says your site is built with little, twice on each
+page: in its footer, with a link to this manual, and in a
+[`generator`](https://html.spec.whatwg.org/multipage/semantics.html#meta-generator)
+tag in its `<head>`, with little's version. To say neither, turn
+`generator` off:
+
+```yaml
+# little.yml
+site:
+  generator:
+    enabled: false
+```
+
+The page then has no footer.

@@ -104,3 +104,4 @@ made, and link to each other.
 - [0092 — A `/` in a template, as it's written](0092-a-slash-in-a-template-as-its-written.md)
 - [0093 — A site's language and territory, from little](0093-a-sites-language-and-territory-from-little.md)
 - [0094 — A site's logo and icon](0094-a-sites-logo-and-icon.md)
+- [0095 — What built a site, as `site.generator`](0095-what-built-a-site-as-site-generator.md)

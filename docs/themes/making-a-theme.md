@@ -360,3 +360,26 @@ For the year the site last changed, write
 `site.modified | default(site.built)` in its place: `site.modified` is
 when the site's newest commit was made, and a site that isn't in git has
 none. The built-in theme shows no notice, and no dates.
+
+## What built the site
+
+`site.generator` is what built the site: little's `name`, its `version`,
+and the `url` of this manual. Write the first two as each page's
+[`generator`](https://html.spec.whatwg.org/multipage/semantics.html#meta-generator)
+tag, and link to the third where your theme credits little:
+
+```html
+<!-- In <head> -->
+{% if site.generator.enabled %}
+<meta name="generator" content="{{ site.generator.name }} {{ site.generator.version }}">
+{% endif %}
+
+<!-- In the footer -->
+{% if site.generator.enabled %}
+<p>Built with <a href="{{ site.generator.url }}">{{ site.generator.name }}</a></p>
+{% endif %}
+```
+
+Wrap each in `{% if site.generator.enabled %}`, as above, since a site can
+[turn it off](../getting-started/configuring.md#saying-what-built-the-site),
+and then has none of the three.

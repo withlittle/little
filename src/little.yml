@@ -82,6 +82,17 @@ site:
     title: Page not found
     description: The page you are looking for could not be found.
 
+  # What built the site, for a theme to say: in each page's
+  # `<meta name="generator">`, and where it credits what it's built with.
+  # `name` is little's, and `url` its manual's. `version`, little's own, as
+  # `little --version` prints it, isn't written here: little sets it beside
+  # them, from its Cargo.toml. `enabled` is `false` for a site that doesn't
+  # say what built it, whose theme then gets none of the three.
+  generator:
+    enabled: true
+    name: little
+    url: https://withlittle.github.io/little/
+
   # The extensions to CommonMark each page is written with: GitHub's are on,
   # as authors know them, and the rest are off, so their syntax can't catch
   # anyone out. A theme or a site can turn any of them on or off, like

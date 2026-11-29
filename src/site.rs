@@ -38,6 +38,11 @@
 //! when the site last changed, and when each page's file was added, and
 //! last changed (see `git`). A rebuild is as of when the build before it
 //! was, so the time alone renders no page again.
+//!
+//! It gets what built the site too, as `site.generator`: little's `name`,
+//! `url`, and `version`, as the config has them, to write as each page's
+//! `generator` tag. A site whose `generator.enabled` is `false` gives its
+//! theme none of the three.
 
 use anyhow::{Context, Result, bail};
 use minijinja::value::Serde;
@@ -483,6 +488,8 @@ struct Source {
     nav_prune: bool,
     /// The site's redirects, each of which it has if it can.
     redirects: Vec<config::Redirect>,
+    /// Whether it says what built it, to its theme.
+    generator: bool,
     /// Its theme, which writes URLs under the version's.
     theme: Theme,
     pages: Vec<Page>,
@@ -1300,6 +1307,7 @@ fn read_source(
         excluded,
         nav_prune: config.nav_prune,
         redirects: config.redirects.clone(),
+        generator: config.generator,
         theme,
         pages,
         files,
@@ -1337,6 +1345,7 @@ fn finish(
         excluded: _,
         nav_prune,
         redirects,
+        generator,
         theme,
         pages,
         files,
@@ -1372,6 +1381,14 @@ fn finish(
         site.insert("repository".into(), Value::Mapping(repository));
     }
     config::merge(&mut site, values);
+    // little acts on `generator.enabled`, as it does on a page's `enabled`:
+    // a site that doesn't say what built it gives its theme nothing to say
+    // it with, whatever the theme tests.
+    if let (false, Some(Value::Mapping(group))) = (generator, site.get_mut("generator")) {
+        for key in ["name", "url", "version"] {
+            group.shift_remove(key);
+        }
+    }
     // Each entry of `versions`, as it's written, with the URL of its home.
     if let Some(versions) = versions {
         let entries = versions.at(None).into_iter().map(Value::Mapping);
@@ -6198,6 +6215,84 @@ mod tests {
             preview(&read("guide.html"))[0],
             r#"<meta property="og:title" content="Guide · My Project">"#
         );
+    }
+
+    #[test]
+    fn the_builtin_theme_says_what_built_the_site() {
+        let site_cfg = |generator: &str| {
+            format!(
+                "site:\n  name: My Project\n{generator}  redirects:\n    \
+                 - {{ to: /guide, from: [/old] }}\n"
+            )
+        };
+        let (_tmp, site) = scratch(&[
+            ("little.yml", &site_cfg("")),
+            ("docs/README.md", "# Home\n"),
+            ("docs/guide.md", "# Guide\n"),
+        ]);
+        build(&site).unwrap();
+        let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
+
+        // little, and its version, as `little --version` prints them, in the
+        // head of each page, of the 404 page, and of each redirect; and
+        // little again, as a link to its manual, in the footer of each but
+        // a redirect, which has none.
+        let version = env!("CARGO_PKG_VERSION");
+        let tag = format!(r#"<meta name="generator" content="little {version}">"#);
+        let manual = "https://withlittle.github.io/little/";
+        let credit = format!(r#"<p>Built with <a href="{manual}">little</a></p>"#);
+        for path in ["index.html", "guide.html", NOT_FOUND_FILE] {
+            let page = read(path);
+            assert_eq!(page.matches(&tag).count(), 1, "{page}");
+            assert_eq!(page.matches(&credit).count(), 1, "{page}");
+        }
+        let redirect = read("old/index.html");
+        assert_eq!(redirect.matches(&tag).count(), 1, "{redirect}");
+        assert!(!redirect.contains("Built with"), "{redirect}");
+
+        // A site that doesn't say what built it has neither, nor a footer
+        // with nothing in it.
+        let off = site_cfg("  generator:\n    enabled: false\n");
+        fs::write(site.join("little.yml"), off).unwrap();
+        build(&site).unwrap();
+        for path in ["index.html", "guide.html", NOT_FOUND_FILE, "old/index.html"] {
+            let page = read(path);
+            for gone in [r#"name="generator""#, "Built with", "<footer", manual] {
+                assert!(!page.contains(gone), "{gone} in {page}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_theme_gets_what_built_the_site_unless_the_site_turns_it_off() {
+        // A theme that writes all it's given, and tests none of it.
+        let (_tmp, site) = scratch(&[
+            ("little.yml", IN_THEME),
+            ("docs/README.md", "# Home\n"),
+            (
+                "theme/_templates/default.html",
+                "{{ site.generator.name }}|{{ site.generator.url }}|\
+                 {{ site.generator.version }}|{{ 'on' if site.generator.enabled else 'off' }}",
+            ),
+        ]);
+        let home = |generator: &str| {
+            fs::write(site.join("little.yml"), format!("{IN_THEME}{generator}")).unwrap();
+            build(&site).unwrap();
+            fs::read_to_string(site.join("dist/index.html")).unwrap()
+        };
+        let version = env!("CARGO_PKG_VERSION");
+        let manual = "https://withlittle.github.io/little/";
+
+        // little's name, its manual's address, and its version, each of
+        // which a site can change, as any setting.
+        assert_eq!(home(""), format!("little|{manual}|{version}|on"));
+        let ours = "  generator:\n    name: Ours\n";
+        assert_eq!(home(ours), format!("Ours|{manual}|{version}|on"));
+
+        // Turned off, a theme gets none of the three, even one the site
+        // sets, so it has nothing to say, whatever it tests.
+        let off = "  generator:\n    enabled: false\n    name: Ours\n";
+        assert_eq!(home(off), "|||off");
     }
 
     #[test]
