@@ -39,6 +39,28 @@
 </ul>
 {%- endmacro -%}
 
+{#- The site's name, which leads to its home page, after its logo, if it has
+    one: `site.logo`, a group, of its `url`, and under `dark`, the `url` of
+    one for a dark page, where the site's logo wouldn't read on one. Each is
+    from the root of the site, like the theme's own URLs, or a whole address.
+    The name says whose logo it is, so the logo has no text of its own.
+    Where there are two, the stylesheet shows the one for the colours the
+    page is in, which the reader may have chosen. An image can't choose for
+    itself: in Safari, one that asks whether to be dark is told what the
+    system is, not what the page is. -#}
+{%- macro brand() -%}
+{%- set logo = site.logo if site.logo is mapping else {} -%}
+{%- set dark = logo.dark if logo.dark is mapping else {} -%}
+<a class="brand" href="{{ '/' | url }}">
+  {%- if logo.url -%}
+  <img class="brand-logo{% if dark.url %} brand-logo-light{% endif %}" src="{{ logo.url | url }}" alt="">
+  {%- if dark.url -%}
+  <img class="brand-logo brand-logo-dark" src="{{ dark.url | url }}" alt="">
+  {%- endif -%}
+  {%- endif -%}
+  <span class="brand-name">{{ site.name }}</span></a>
+{%- endmacro -%}
+
 {#- A site of one page has nowhere else to go, so it has no nav. -#}
 {%- set nav = site.navigation.items -%}
 {%- set has_nav = nav and (nav | length > 1 or nav[0].children) -%}
@@ -100,6 +122,13 @@
      written in Markdown, the page as Markdown, for whatever reads that
      better than HTML. #}
   {% if page.source.url and page.source.url is endingwith(".md") %}<link rel="alternate" type="text/markdown" href="{{ page.source.url }}">{% endif %}
+  {#- The site's icon, which a browser shows in the page's tab: `site.icon`,
+      a group, of its `url`, from the root of the site or a whole address,
+      as the logo's is, and its `type`, if the site says what it is. #}
+  {%- set site_icon = site.icon if site.icon is mapping else {} %}
+  {%- if site_icon.url %}
+  <link rel="icon" href="{{ site_icon.url | url }}"{% if site_icon.type %} type="{{ site_icon.type }}"{% endif %}>
+  {%- endif %}
   {# Before anything is drawn, so a page opens in the colours the reader
      chose, if they chose any; without a script, it follows the system's. #}
   <script>
@@ -154,9 +183,9 @@
 
   <header class="site-header">
     <div class="site-header-inner">
-      {# The menu button and the site's name. Where the nav is a column,
-         they have at least its width, so the search button after them lines
-         up with the page. #}
+      {# The menu button, and the site's logo and name. Where the nav is a
+         column, they have at least its width, so the search button after
+         them lines up with the page. #}
       <div class="header-start">
         {% if has_nav %}
         {# Opens the nav as a drawer where there's no room to show it beside
@@ -168,7 +197,7 @@
            them all. A popover needs no script, and closes on a click
            elsewhere, or Escape. #}
         <div class="brand-group">
-          <a class="brand" href="{{ '/' | url }}">{{ site.name }}</a>
+          {{ brand() }}
           <div class="version-menu">
             <button type="button" popovertarget="_versions"><span class="visually-hidden">Version </span>{{ site.version }}</button>
             <ul id="_versions" popover>
@@ -179,7 +208,7 @@
           </div>
         </div>
         {% else %}
-        <a class="brand" href="{{ '/' | url }}">{{ site.name }}</a>
+        {{ brand() }}
         {% endif %}
       </div>
       {% if site.search.enabled %}
@@ -205,7 +234,7 @@
     {% if has_nav %}
     <nav class="sidebar" id="_nav" aria-label="Main" popover>
       <div class="sidebar-top">
-        <a class="brand" href="{{ '/' | url }}">{{ site.name }}</a>
+        {{ brand() }}
         <button class="icon-button" type="button" popovertarget="_nav" popovertargetaction="hide" aria-label="Close menu">{{ icon("close") }}</button>
       </div>
       {# The current page is the item of site.navigation.items whose url

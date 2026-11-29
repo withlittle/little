@@ -13,7 +13,10 @@
   paths it leaves out, and by
   [0089](./0089-a-pages-view-and-edit-links.md), which has a group for each
   of a page's links to its repository, `view` and `edit`, in place of
-  `source_url`, `edit_url`, and the one `enabled` over both
+  `source_url`, `edit_url`, and the one `enabled` over both, and by
+  [0094](./0094-a-sites-logo-and-icon.md), which sets a site's logo under
+  `site`, not `site.theme`, as its `url` and another for a dark page, with
+  its `icon` beside it
 - Date: 2026-11-18
 - Amends: [0002](./0002-theme-structure.md),
   [0003](./0003-choosing-and-layering-themes.md),

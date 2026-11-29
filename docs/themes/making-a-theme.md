@@ -193,6 +193,27 @@ site as it is. The built-in theme's
 [`default.html`](https://github.com/withlittle/little/blob/main/theme/_templates/default.html)
 writes them all.
 
+## A logo and an icon
+
+A site's `logo` and `icon` are
+[keys of its own](../reference/settings.md#your-own-settings) too, which
+the built-in theme
+[reads](../getting-started/configuring.md#choosing-a-logo-and-an-icon), so
+a theme that reads them suits a site as it is:
+
+```html
+{% if site.icon and site.icon.url %}
+<link rel="icon" href="{{ site.icon.url | url }}">
+{% endif %}
+{% if site.logo and site.logo.url %}
+<img src="{{ site.logo.url | url }}" alt="{{ site.name }}">
+{% endif %}
+```
+
+`site.icon.type` is the icon's type, where a site gives one, and
+`site.logo.dark.url` its logo for a dark page, where it has another for
+one.
+
 ## A search box
 
 To give your theme a search box, set `search.enabled` to `true` in its

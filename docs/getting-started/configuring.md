@@ -1,6 +1,6 @@
 ---
 title: Configuring
-description: Name your site, and choose its language, colours, fonts, folders, and repository, in little.yml.
+description: Name your site, and choose its language, logo, colours, fonts, folders, and repository, in little.yml.
 ---
 
 # Configuring
@@ -30,6 +30,9 @@ Each goes under `site`:
 | `description` | none | the meta description of each page without [its own](../writing/frontmatter.md) |
 | `language` | `en` | the [language](#choosing-the-sites-language) the site's written in |
 | `territory` | `US` | the country it's written for |
+| `logo.url` | none | the [logo](#choosing-a-logo-and-an-icon) before the site's name, in the header |
+| `logo.dark.url` | none | the logo a dark page shows in its place |
+| `icon.url`, `icon.type` | none | the icon in a browser's tab, and what type of image it is |
 | `image.url` | none | the image a link preview shows |
 | `image.type`, `width`, `height`, `alt` | none | what a link preview says of the image |
 | `theme.colors.primary` | `"#7c3aed"` | links, markers, the tint of the greys, and the Important [callout](../writing/markdown.md#callouts) |
@@ -58,6 +61,42 @@ The built-in theme writes them together, as `pt-BR`, for each page's
 language, which [search](../writing/search.md#whats-indexed) matches words
 by, and for its [link preview](publishing.md#link-previews). A language's
 region is its `territory`, so write `en` and `GB`, not `en-GB`.
+
+## Choosing a logo and an icon
+
+To show your logo before the site's name, and your icon in a browser's tab,
+set `logo` and `icon`:
+
+```yaml
+# little.yml
+site:
+  logo:
+    url: /images/logo.svg
+    dark:
+      url: /images/logo-dark.svg
+  icon:
+    url: /images/icon.svg
+    type: image/svg+xml
+```
+
+Each `url` is an image's URL from the root of your site, so this logo is
+`docs/images/logo.svg`, or its whole address, for an image that's
+elsewhere. The header draws a logo 24 pixels tall, and as wide as its shape
+makes it.
+
+The built-in theme shows `logo.url` on a light page, and `logo.dark.url`
+on a dark one. A logo that reads on both needs no `dark`. Your reader can
+choose light or dark in the header, whatever their system is, and an SVG
+that changes its own colours with `prefers-color-scheme` follows only the
+system, so give the header a file for each. That SVG suits `icon`, as a
+browser's tabs follow the system too.
+
+`icon.type` is optional: it tells a browser what the icon is before it
+loads it.
+
+On a site with [versions](../writing/versions.md), each version shows its
+own file at each `url`. To show one logo and icon in them all, give their
+whole addresses.
 
 ## Choosing colours and fonts
 
