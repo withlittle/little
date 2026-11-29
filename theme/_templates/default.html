@@ -47,7 +47,10 @@
     page isn't there. -#}
 {%- set versions = page.versions if site.versions and site.versions | length > 1 else [] -%}
 <!doctype html>
-<html lang="{{ site.language | default('en') }}">
+{#- The site's language and territory, which little gives every site, like
+    en-US: the language alone, on a site that leaves its territory blank.
+    Search indexes each page by it, so it's the site's on every page. #}
+<html lang="{{ site.language }}{% if site.territory %}-{{ site.territory }}{% endif %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -58,20 +61,18 @@
   {#- What a link to the page shows where it's shared, as the Open Graph
       tags that chat and social apps read: its title, as the `title` block
       writes it, and its description. They're near the top, as some apps
-      read only the start of a page. The 404 page is at no address to
-      share. #}
-  {%- if page.type != "404" %}
+      read only the start of a page. #}
   <meta property="og:title" content="{{ self.title() }}">
   {%- if description %}
   <meta property="og:description" content="{{ description }}">
   {%- endif %}
   <meta property="og:site_name" content="{{ site.name }}">
   <meta property="og:type" content="website">
-  {#- The site's language, without a region of its own, then the
-      territory, the site's or the page's own, like en_US. #}
+  {#- The site's language, then the territory, the site's or the page's
+      own, like en_US. #}
   {%- set territory = page.territory or site.territory %}
   {%- if territory %}
-  <meta property="og:locale" content="{{ site.language | default('en') | split('-') | first }}_{{ territory }}">
+  <meta property="og:locale" content="{{ site.language }}_{{ territory }}">
   {%- endif %}
   {#- A preview takes only whole addresses, which need the site's `url`. #}
   {%- if site.url %}
@@ -95,7 +96,6 @@
   {%- endif %}
   {#- X draws the image large only where a page asks it to. #}
   <meta name="twitter:card" content="{{ 'summary_large_image' if has_image else 'summary' }}">
-  {%- endif %}
   {# page.source.url is the page's own file, copied beside it: for a page
      written in Markdown, the page as Markdown, for whatever reads that
      better than HTML. #}

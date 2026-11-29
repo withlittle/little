@@ -35,7 +35,7 @@ Each gets the site's settings as `site`, with its nav as
 
 ```html
 <!doctype html>
-<html lang="{{ site.language | default('en') }}">
+<html lang="{{ site.language }}-{{ site.territory }}">
 <head>
   <meta charset="utf-8">
   <title>{{ page.title }} · {{ site.name }}</title>
@@ -56,6 +56,10 @@ Each gets the site's settings as `site`, with its nav as
 </body>
 </html>
 ```
+
+`site.language` and `site.territory` are the site's
+[language and territory](../getting-started/configuring.md#choosing-the-sites-language),
+like `en` and `US`. Every site has both, so they need no default.
 
 little renders each page with the template for its type:
 
@@ -170,6 +174,7 @@ Where a link to a page is shared, it shows what the page's
 ```html
 <meta property="og:title" content="{{ page.title }} · {{ site.name }}">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="{{ site.language }}_{{ site.territory }}">
 {% if site.url %}
 <meta property="og:url" content="{{ page.url | absolute_url }}">
 {% if site.image and site.image.url %}
@@ -182,9 +187,9 @@ A preview takes only whole addresses, which a site without a `url` hasn't.
 `site.image` is a
 [key of the site's own](../reference/settings.md#your-own-settings), not
 one of little's. It's what the built-in theme
-[reads](../getting-started/publishing.md#link-previews), with
-`site.territory`, and each page's own `image` and `territory`, so a theme
-that reads them too suits a site as it is. The built-in theme's
+[reads](../getting-started/publishing.md#link-previews), with each
+page's own `image` and `territory`, so a theme that reads them too suits a
+site as it is. The built-in theme's
 [`default.html`](https://github.com/withlittle/little/blob/main/theme/_templates/default.html)
 writes them all.
 
@@ -231,7 +236,7 @@ from, to send the reader on to `page.redirect.url`:
 
 ```html
 <!doctype html>
-<html lang="{{ site.language | default('en') }}">
+<html lang="{{ site.language }}-{{ site.territory }}">
 <head>
   <meta charset="utf-8">
   <title>{{ site.name }}</title>

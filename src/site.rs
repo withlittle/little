@@ -5951,7 +5951,7 @@ mod tests {
             (
                 "little.yml",
                 "site:\n  name: My Project\n  description: Docs that just work\n  \
-                 url: https://example.com/docs\n  territory: US\n  image:\n    \
+                 url: https://example.com/docs\n  image:\n    \
                  url: /images/card.jpg\n    type: image/jpeg\n    width: 1200\n    \
                  height: 630\n    alt: My Project's display image\n  redirects:\n    \
                  - { to: /guide, from: [/old] }\n",
@@ -5967,11 +5967,13 @@ mod tests {
         let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
 
         // The page's title, as its `<title>` has it, and its whole address,
-        // then what the site sets: its description, its territory, after
-        // its language, and its image, with its address whole too. A `/` is
-        // written as it is, and a `'` as a `&` is.
+        // then what the site sets: its description, and its image, with its
+        // address whole too. Its language and territory are little's own,
+        // on a site that sets neither. A `/` is written as it is, and a `'`
+        // as a `&` is.
         let home = read("index.html");
         assert!(home.contains("<title>Home · My Project</title>"), "{home}");
+        assert!(home.contains(r#"<html lang="en-US">"#), "{home}");
         assert_eq!(
             preview(&home),
             [
@@ -5990,8 +5992,11 @@ mod tests {
             ]
         );
         // Each key a page sets goes over the site's, so this page's image
-        // is as wide and as tall as the site's.
+        // is as wide and as tall as the site's. Its territory is its own in
+        // its preview alone: search indexes each page by its `<html lang>`,
+        // which is the site's on every page.
         let guide = read("guide.html");
+        assert!(guide.contains(r#"<html lang="en-US">"#), "{guide}");
         assert!(
             guide.contains("<title>Q&amp;A · My Project</title>"),
             "{guide}"
@@ -6013,22 +6018,29 @@ mod tests {
                 r#"<meta name="twitter:card" content="summary_large_image">"#,
             ]
         );
-        // The 404 page is at no address to share, and a redirect sends its
-        // reader on to a page that is.
-        for page in [NOT_FOUND_FILE, "old/index.html"] {
-            assert_eq!(preview(&read(page)), [""; 0], "{page}");
-        }
+        // The 404 page has the site's, under the title and description the
+        // site gives it, at the address of its file.
+        let mut not_found = preview(&home);
+        not_found[0] = r#"<meta property="og:title" content="Page not found · My Project">"#;
+        not_found[1] = r#"<meta property="og:description" content="The page you are looking for could not be found.">"#;
+        not_found[5] = r#"<meta property="og:url" content="https://example.com/docs/404.html">"#;
+        assert_eq!(preview(&read(NOT_FOUND_FILE)), not_found);
+        // A redirect has none: it sends its reader on to a page that has.
+        let redirect = read("old/index.html");
+        assert_eq!(preview(&redirect), [""; 0]);
+        assert!(redirect.contains(r#"<html lang="en-US">"#), "{redirect}");
     }
 
     #[test]
     fn the_builtin_theme_writes_only_whole_addresses_for_a_link_to_show() {
         // Without the site's `url`, a page has no whole address, nor has an
-        // image from the root of the site, and a page has a territory only
-        // if it's set.
+        // image from the root of the site. Its language and territory are
+        // the site's.
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  language: pt-BR\n  image:\n    url: /images/card.png\n    width: 1200\n",
+                "site:\n  language: pt\n  territory: BR\n  image:\n    \
+                 url: /images/card.png\n    width: 1200\n",
             ),
             ("docs/README.md", "# Home\n"),
             (
@@ -6048,25 +6060,40 @@ mod tests {
                 format!(r#"<meta property="og:title" content="{title} · Documentation">"#),
                 r#"<meta property="og:site_name" content="Documentation">"#.to_string(),
                 r#"<meta property="og:type" content="website">"#.to_string(),
+                r#"<meta property="og:locale" content="pt_BR">"#.to_string(),
                 r#"<meta name="twitter:card" content="summary">"#.to_string(),
             ]
         };
-        assert_eq!(preview(&read("index.html")), without_an_image("Home"));
+        let home = read("index.html");
+        assert!(home.contains(r#"<html lang="pt-BR">"#), "{home}");
+        assert_eq!(preview(&home), without_an_image("Home"));
         assert_eq!(preview(&read("other.html")), without_an_image("Other"));
-        // An image at a whole address is written as it is, and a territory
-        // follows the language alone, without a region of the language's.
-        assert_eq!(
-            preview(&read("guide.html")),
-            [
-                r#"<meta property="og:title" content="Guide · Documentation">"#,
-                r#"<meta property="og:site_name" content="Documentation">"#,
-                r#"<meta property="og:type" content="website">"#,
-                r#"<meta property="og:locale" content="pt_PT">"#,
-                r#"<meta property="og:image" content="https://example.org/guide.png">"#,
-                r#"<meta property="og:image:width" content="1200">"#,
-                r#"<meta name="twitter:card" content="summary_large_image">"#,
-            ]
-        );
+        // An image at a whole address is written as it is, and a page's own
+        // territory follows the site's language.
+        let with_an_image = [
+            r#"<meta property="og:title" content="Guide · Documentation">"#,
+            r#"<meta property="og:site_name" content="Documentation">"#,
+            r#"<meta property="og:type" content="website">"#,
+            r#"<meta property="og:locale" content="pt_PT">"#,
+            r#"<meta property="og:image" content="https://example.org/guide.png">"#,
+            r#"<meta property="og:image:width" content="1200">"#,
+            r#"<meta name="twitter:card" content="summary_large_image">"#,
+        ];
+        assert_eq!(preview(&read("guide.html")), with_an_image);
+
+        // A site that leaves its territory blank has its language alone,
+        // and a locale only on a page with a territory of its own.
+        fs::write(
+            site.join("little.yml"),
+            "site:\n  language: pt\n  territory:\n  image:\n    \
+             url: /images/card.png\n    width: 1200\n",
+        )
+        .unwrap();
+        build(&site).unwrap();
+        let home = read("index.html");
+        assert!(home.contains(r#"<html lang="pt">"#), "{home}");
+        assert!(!home.contains("og:locale"), "{home}");
+        assert_eq!(preview(&read("guide.html")), with_an_image);
     }
 
     #[test]

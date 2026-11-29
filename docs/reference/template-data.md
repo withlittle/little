@@ -16,6 +16,7 @@ both work.
 | Variable | Contents |
 | -------- | -------- |
 | `site` | The site's settings, merged: each of [little's](settings.md#littles-settings), like `site.url`, and [your own](settings.md#your-own-settings) |
+| `site.language`, `site.territory` | The site's [language and territory](../getting-started/configuring.md#choosing-the-sites-language), like `en` and `US`, which every site has, for a page's `<html lang>` |
 | `site.markdown` | The site's [`markdown` settings](../writing/markdown.md#choosing-markdowns-extensions), like `site.markdown.math`, so a theme can [load a script](../themes/styling-markdown.md#loading-a-script-a-site-needs) only for a site that needs it |
 | `site.navigation.items` | The [nav](../writing/navigation.md#the-nav), a list of `{ title, url, children }`, where a label has no `url`. With [`navigation.prune`](../writing/navigation.md#pruning-the-nav), each page gets its own |
 | `site.repository` | The site's [repository](../getting-started/configuring.md#choosing-the-sites-repository): its `url` and `branch`, and its `owner` and `name`, like `withlittle` and `little`, which little reads from its `url` |

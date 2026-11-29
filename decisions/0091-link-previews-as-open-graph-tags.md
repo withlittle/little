@@ -2,7 +2,10 @@
 
 - Status: accepted; amended by
   [0092](./0092-a-slash-in-a-template-as-its-written.md), which writes the
-  `/` of a `type`, and of any other text, as it is
+  `/` of a `type`, and of any other text, as it is, and by
+  [0093](./0093-a-sites-language-and-territory-from-little.md), which has
+  little default `territory`, as `US`, writes it in `<html lang>` too, and
+  gives the 404 page the tags
 - Date: 2026-11-29
 
 ## Context

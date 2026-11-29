@@ -8,7 +8,7 @@
     page.redirect.title is the title of the page there, if it's one of the
     site's. -#}
 <!doctype html>
-<html lang="{{ site.language | default('en') }}">
+<html lang="{{ site.language }}{% if site.territory %}-{{ site.territory }}{% endif %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

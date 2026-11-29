@@ -1,10 +1,9 @@
-# The built-in theme's config — its defaults. little leaves a site's name,
-# language, and look to the theme, and the site's little.yml can still override
-# any of it. This theme is compiled into little, so it builds on nothing: don't
-# set `theme.enabled` or `theme.source` here.
+# The built-in theme's config — its defaults. little leaves a site's name and
+# look to the theme, and the site's little.yml can still override any of it.
+# This theme is compiled into little, so it builds on nothing: don't set
+# `theme.enabled` or `theme.source` here.
 site:
   name: "Documentation"
-  language: en
   # How a site looks: the settings the stylesheet's tokens are worked out
   # from, which the template writes into each page.
   theme:

@@ -37,6 +37,8 @@ any of them:
 | `theme.source` | none, for the built-in theme | the [theme](../themes/choosing-a-theme.md) a site is built with, by its folder, or its archive's URL, or the one a theme [builds on](../themes/choosing-a-theme.md#building-on-another-theme) |
 | `theme.enabled` | `true`, for a site; none, for a theme | in a theme, `true` [builds on](../themes/choosing-a-theme.md#building-on-another-theme) the built-in theme |
 | `theme.mermaid` | none | how [diagrams look](../writing/diagrams.md#choosing-how-diagrams-look), in Mermaid's own config |
+| `language` | `en` | the [language](../getting-started/configuring.md#choosing-the-sites-language) the site's written in, like `pt` |
+| `territory` | `US` | the country it's written for, like `BR` |
 | `url` | none | where the site's [published](../getting-started/publishing.md#choosing-the-sites-url), like `https://withlittle.github.io/little` |
 | `repository.url` | none | the [repository](../getting-started/configuring.md#choosing-the-sites-repository) its source is in |
 | `repository.branch` | `main` | the branch its pages' files are [linked to](../getting-started/configuring.md#choosing-the-sites-repository) on |
@@ -63,7 +65,7 @@ any of them:
 
 The built-in theme's
 [`little.yml`](https://github.com/withlittle/little/blob/main/theme/little.yml)
-goes over little's, with settings of its own, like `name` and `language`,
+goes over little's, with settings of its own, like `name` and `theme.colors`,
 which
 [Configuring](../getting-started/configuring.md#the-built-in-themes-settings)
 lists.

@@ -1,6 +1,6 @@
 ---
 title: Configuring
-description: Name your site, and choose its colours, fonts, folders, and repository, in little.yml.
+description: Name your site, and choose its language, colours, fonts, folders, and repository, in little.yml.
 ---
 
 # Configuring
@@ -28,8 +28,8 @@ Each goes under `site`:
 | --- | ------- | -------- |
 | `name` | `Documentation` | the site's title, in the header and the browser's tab |
 | `description` | none | the meta description of each page without [its own](../writing/frontmatter.md) |
-| `language` | `en` | each page's language, which [search](../writing/search.md) matches words in |
-| `territory` | none | the country a [link preview](publishing.md#link-previews) names after the language, like `US` |
+| `language` | `en` | the [language](#choosing-the-sites-language) the site's written in |
+| `territory` | `US` | the country it's written for |
 | `image.url` | none | the image a link preview shows |
 | `image.type`, `width`, `height`, `alt` | none | what a link preview says of the image |
 | `theme.colors.primary` | `"#7c3aed"` | links, markers, the tint of the greys, and the Important [callout](../writing/markdown.md#callouts) |
@@ -40,6 +40,24 @@ Each goes under `site`:
 | `theme.radius` | `0.5rem` | how round corners are |
 | `search.enabled` | `true` | the [search](../writing/search.md) box in the header, and its index |
 | `repository.url` | none | links to the [repository](#choosing-the-sites-repository), and to each page's file in it |
+
+## Choosing the site's language
+
+little takes a site to be in English, as it's written in the United States.
+For another language, or another country, set `language` to the language's
+code, and `territory` to the country's:
+
+```yaml
+# little.yml
+site:
+  language: pt
+  territory: BR
+```
+
+The built-in theme writes them together, as `pt-BR`, for each page's
+language, which [search](../writing/search.md#whats-indexed) matches words
+by, and for its [link preview](publishing.md#link-previews). A language's
+region is its `territory`, so write `en` and `GB`, not `en-GB`.
 
 ## Choosing colours and fonts
 

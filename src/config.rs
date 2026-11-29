@@ -19,6 +19,11 @@
 //! and `themeVariables`, which each diagram little draws starts from: little
 //! sets none, so a theme can choose how diagrams look, and a site change it.
 //!
+//! `language` and `territory` are the language the site is written in,
+//! like `en`, and the country it's written for, like `US`. little reads
+//! neither: it sets both, so every theme can write them, as `en-US`,
+//! without asking whether they're set.
+//!
 //! `source` holds the `directory` a site is built from, and `exclude`, the
 //! paths of the files there it leaves out, each with the files under it.
 //! `destination` names the folder it's built into. Any level can set either
@@ -2197,6 +2202,8 @@ mod tests {
         assert_eq!(
             serde_yaml::to_string(&groups).unwrap(),
             "site:\n  \
+               language: en\n  \
+               territory: US\n  \
                source:\n    directory: ./docs\n    exclude: []\n  \
                destination: ./dist\n  \
                theme:\n    enabled: true\n    fonts:\n      body: Inter\n    source: ./company\n  \
@@ -2207,7 +2214,6 @@ mod tests {
                error:\n    title: Page not found\n    \
                description: The page you are looking for could not be found.\n  \
                name: My Docs\n  \
-               language: en\n  \
                footer:\n    note: Company\n    links: true\n\
              page:\n  \
                outline:\n    enabled: true\n    depth:\n      min: 2\n      max: 6\n  \
@@ -2227,9 +2233,10 @@ mod tests {
         assert_eq!(cfg.themes, [Location::Folder(company), Location::BuiltIn]);
         assert_eq!(get(&cfg.site, "theme.fonts.body"), Some("Inter"));
         assert_eq!(
-            get(&cfg.site, "language"),
-            get(&with_builtin_theme().site, "language")
+            get(&cfg.site, "theme.radius"),
+            get(&with_builtin_theme().site, "theme.radius")
         );
+        assert!(get(&cfg.site, "theme.radius").is_some());
         assert_eq!(get(&cfg.site, "theme.source"), Some("./company"));
     }
 
@@ -3902,14 +3909,12 @@ mod tests {
         // little lists a site's pages unless the site does.
         assert_eq!(value(&site, "navigation.prune"), Some(&false.into()));
         assert_eq!(value(&site, "navigation.items"), None);
-        // A site's name, language, and look are the theme's to default.
-        for key in [
-            "name",
-            "language",
-            "theme.source",
-            "theme.mermaid",
-            "theme.fonts",
-        ] {
+        // Every theme writes a site's language and territory, so each site
+        // starts with them, until it sets its own.
+        assert_eq!(get(&site, "language"), Some("en"));
+        assert_eq!(get(&site, "territory"), Some("US"));
+        // A site's name and look are the theme's to default.
+        for key in ["name", "theme.source", "theme.mermaid", "theme.fonts"] {
             assert_eq!(value(&site, key), None, "little shouldn't default `{key}`");
         }
         // And only the site knows where it's published, and where its

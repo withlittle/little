@@ -1,12 +1,21 @@
 # little's config — the FIRST level of the cascade (little -> theme -> site).
 # It's compiled into the binary, and the theme and the site can override any
-# of it. Only settings little itself owns belong here: a site's name, language,
-# and look are the theme's to default and the site's to set.
+# of it. Only settings little itself owns belong here: a site's name and look
+# are the theme's to default and the site's to set.
 #
 # A little.yml holds two groups, and nothing else: `site`, the site's
 # settings, and `page`, settings for every page, which each page's
 # frontmatter goes over.
 site:
+  # The language the site is written in, by its code, like `en` or `pt`,
+  # and the territory it's written for, by a country's, like `US` or `BR`.
+  # Only the site knows them, so these are a start, for every theme to write
+  # without asking whether they're set: together, like `en-US`, as each
+  # page's language, which search matches words by, and like `en_US`, where
+  # a link to a page is shared. A site in another language sets both.
+  language: en
+  territory: US
+
   # The files a site is built from: `directory`, the folder of Markdown
   # files they're in, and `exclude`, the paths of the files there to leave
   # out, from the root of that folder, each with the files under it, like
