@@ -21,10 +21,17 @@
 //! from the root of the site, and `absolute_url` its scheme and host before
 //! one that has the path. `dateformat` writes a date, like `site.built`, as
 //! the theme chooses.
+//!
+//! An HTML template escapes the text it prints, as MiniJinja's do, but for
+//! its `/`s, which little leaves as they are (see `emit`), so a URL needs
+//! no `safe`.
 
 use anyhow::{Context, Result, bail};
 use minijinja::value::Kwargs;
-use minijinja::{AutoEscape, Environment, ErrorKind, HtmlEscape, State, Value};
+use minijinja::{
+    AutoEscape, Environment, ErrorKind, Output, State, Value, default_auto_escape_callback,
+    escape_formatter,
+};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
@@ -48,6 +55,10 @@ const STATIC_DIR: &str = "_static";
 const SASS_DIR: &str = "_sass";
 /// The template for any type of page without its own. Every theme has one.
 const DEFAULT_TEMPLATE: &str = "default.html";
+/// How an HTML template escapes what it prints: by a name of little's, which
+/// MiniJinja leaves to `emit`, rather than as [`AutoEscape::Html`], which
+/// MiniJinja escapes itself.
+const HTML: AutoEscape = AutoEscape::Custom(Cow::Borrowed("html"));
 
 /// little's built-in theme: the `theme/` folder, compiled into the binary so a
 /// site needs nothing but its Markdown. Every file in `theme/` is listed here.
@@ -426,13 +437,18 @@ impl Theme {
     /// can't build the site doesn't cost it its last build.
     pub fn load(files: &ThemeFiles, url: &SiteUrl) -> Result<Self> {
         let mut env = Environment::new();
+        env.set_auto_escape_callback(|name| match default_auto_escape_callback(name) {
+            AutoEscape::Html => HTML,
+            other => other,
+        });
+        env.set_formatter(emit);
         let site = url.clone();
-        env.add_filter("url", move |state: &State, value: Value| {
-            url_filter(state, value, |url| site.link(url))
+        env.add_filter("url", move |value: Value| {
+            url_filter(value, |url| site.link(url))
         });
         let site = url.clone();
-        env.add_filter("absolute_url", move |state: &State, value: Value| {
-            url_filter(state, value, |url| site.absolute(url))
+        env.add_filter("absolute_url", move |value: Value| {
+            url_filter(value, |url| site.absolute(url))
         });
         env.add_filter("dateformat", dateformat);
         // Templates are compiled as they're needed, by name, so a theme's
@@ -498,21 +514,66 @@ impl Theme {
     }
 }
 
-/// Apply `change` to `value`, if it's text. In an HTML template the result is
-/// escaped now, as the template would, but for its `/`s, which needn't be, so
-/// a URL reads as written in the page's source without `| safe`.
-fn url_filter(state: &State, value: Value, change: impl Fn(&str) -> Cow<'_, str>) -> Value {
+/// Write `value`, where a template prints it. In an HTML template, text is
+/// escaped as MiniJinja escapes it, but for its `/`s, which MiniJinja writes
+/// as `&#x2f;`: a `/` ends nothing in HTML, so a URL, or a title like
+/// "CI/CD", reads in a page's source as it's written, as Jinja2 writes it.
+///
+/// MiniJinja's own escape can't be changed, so HTML templates are escaped
+/// as [`HTML`], which MiniJinja leaves to this: for what a template prints,
+/// for its `escape` filter, and for what a filter like `replace` joins to
+/// safe text. A template that asks for `{% autoescape "html" %}` gets the
+/// same.
+fn emit(out: &mut Output, state: &mut State, value: &Value) -> Result<(), minijinja::Error> {
+    let html = matches!(
+        state.auto_escape(),
+        AutoEscape::Html | AutoEscape::Custom(_)
+    );
+    if !html || value.is_safe() {
+        return escape_formatter(out, state, value);
+    }
+    let written = match value.as_str() {
+        Some(text) => write!(out, "{}", Escaped(text)),
+        None => write!(out, "{}", Escaped(&value.to_string())),
+    };
+    written.map_err(minijinja::Error::from)
+}
+
+/// Text, escaped for HTML, in an element or a quoted attribute's value: its
+/// `&`, `<`, `>`, `"`, and `'`, each as MiniJinja writes it.
+struct Escaped<'a>(&'a str);
+
+impl fmt::Display for Escaped<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let mut rest = self.0;
+        // Each is one byte, so the text splits at it.
+        let special = |byte| matches!(byte, b'&' | b'<' | b'>' | b'"' | b'\'');
+        while let Some(at) = rest.bytes().position(special) {
+            let (before, from) = rest.split_at(at);
+            f.write_str(before)?;
+            f.write_str(match from.as_bytes()[0] {
+                b'&' => "&amp;",
+                b'<' => "&lt;",
+                b'>' => "&gt;",
+                b'"' => "&quot;",
+                _ => "&#x27;",
+            })?;
+            rest = &from[1..];
+        }
+        f.write_str(rest)
+    }
+}
+
+/// Apply `change` to `value`, if it's text, which stays safe if it was.
+fn url_filter(value: Value, change: impl Fn(&str) -> Cow<'_, str>) -> Value {
     let Some(url) = value.as_str() else {
         return value; // nothing to change, like an undefined value
     };
-    let changed = change(url);
+    let changed = change(url).into_owned();
     if value.is_safe() {
-        Value::from_safe_string(changed.into_owned())
-    } else if matches!(state.auto_escape(), AutoEscape::Html) {
-        let escaped = HtmlEscape(&changed).to_string();
-        Value::from_safe_string(escaped.replace("&#x2f;", "/"))
+        Value::from_safe_string(changed)
     } else {
-        Value::from(changed.into_owned())
+        Value::from(changed)
     }
 }
 
@@ -703,11 +764,56 @@ mod tests {
              /little/search?q=a&amp;b /little/a&amp;b []"
         );
 
-        // Without a url, URLs are left as they are, escaped but for their `/`s.
+        // Without a url, URLs are left as they are, escaped as any text is.
         assert_eq!(
             render(&SiteUrl::default()),
             "/assets/style.css /guide/ /og.png https://example.com/ \
              /search?q=a&amp;b /a&amp;b []"
+        );
+    }
+
+    #[test]
+    fn an_html_template_escapes_text_but_for_its_slashes() {
+        let (_tmp, dir) = scratch(&[
+            (
+                "_templates/default.html",
+                // What a template prints, its `escape` filter, and what a
+                // filter, or `~`, joins to safe text, then what isn't
+                // escaped: safe text, a number, and a value that isn't
+                // there.
+                "{{ page.title }}|{{ page.title | e }}|{{ page.title | escape }}|\
+                 {{ page.title | replace('CD', '<b>CD</b>' | safe) }}|\
+                 {{ [page.title, '<br>' | safe] | join(' ') }}|{{ page.title ~ ('<br>' | safe) }}|\
+                 {% autoescape 'html' %}{{ page.title }}{% endautoescape %}|\
+                 {{ page.content | safe }}|{{ page.count }}|{{ page.missing }}|\
+                 {% autoescape false %}{{ page.title }}|{{ page.title | e }}{% endautoescape %}|\
+                 {% include 'plain.txt' %}",
+            ),
+            // Only an HTML template escapes.
+            ("_templates/plain.txt", "{{ page.title }}"),
+        ]);
+        let title = r#"CI/CD & <"it's">"#;
+        let page = context! { title => title, content => "<p>a/b</p>", count => 2 };
+        let theme = load(&dir).unwrap();
+        let html = theme.render(PageType::Page, context! { page => page });
+        let escaped = "CI/CD &amp; &lt;&quot;it&#x27;s&quot;&gt;";
+        assert_eq!(
+            html.unwrap().unwrap().split('|').collect::<Vec<_>>(),
+            [
+                escaped,
+                escaped,
+                escaped,
+                "CI/<b>CD</b> &amp; &lt;&quot;it&#x27;s&quot;&gt;",
+                &format!("{escaped} <br>"),
+                &format!("{escaped}<br>"),
+                escaped,
+                "<p>a/b</p>",
+                "2",
+                "",
+                title,
+                escaped,
+                title,
+            ]
         );
     }
 

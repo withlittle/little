@@ -79,9 +79,9 @@ apps ask for. The other keys are optional: `type`, `width`, and `height`
 tell an app what the image is before it loads it, and `alt` describes it to
 a reader who can't see it.
 
-To say where your site's language is spoken, set `territory` to the
-country's two letters, like `US` or `GB`, and a preview gives it after the
-site's `language`, as `en_US`.
+A preview gives the site's
+[language and territory](configuring.md#choosing-the-sites-language) too,
+as `en_US`.
 
 A page's [frontmatter](../writing/frontmatter.md) can set its own `image`
 and `territory`. Each key it sets goes over the site's, so a page with an

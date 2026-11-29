@@ -7,7 +7,10 @@
   site but the first under the path, with its folder after it, like
   `/1.4`, and by
   [0042](./0042-versions-share-the-sites-config-and-theme-files.md), which
-  leads each version's links to the theme's files to the root of the site
+  leads each version's links to the theme's files to the root of the site,
+  and by [0092](./0092-a-slash-in-a-template-as-its-written.md), which
+  leaves the `/`s of all an HTML template prints, so the filters give back
+  plain text
 - Date: 2026-10-01
 
 ## Context

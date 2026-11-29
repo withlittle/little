@@ -76,8 +76,8 @@ up to date as you do.
    goes over. Name it as
    [0080](./decisions/0080-settings-in-groups-under-site-and-page.md) sets.
    Only settings little itself owns get a built-in default in
-   `src/little.yml`; a site's name, language, and look are the theme's to
-   default (in its `little.yml`) and the site's to set. The theme's and site's
+   `src/little.yml`; a site's name and look are the theme's to default (in
+   its `little.yml`) and the site's to set. The theme's and site's
    `little.yml` are optional — a missing or empty file just contributes
    nothing. `site.theme` is the exception: its `enabled` and `source` choose
    level 2, and a site that sets neither gets little's built-in theme. A theme

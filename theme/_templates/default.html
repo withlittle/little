@@ -34,7 +34,7 @@
 {%- macro toc_list(items) -%}
 <ul>
   {%- for item in items recursive %}
-  <li><a href="{{ item.url | safe }}">{{ breakable(item.title) }}</a>{% if item.children %}<ul>{{ loop(item.children) }}</ul>{% endif %}</li>
+  <li><a href="{{ item.url }}">{{ breakable(item.title) }}</a>{% if item.children %}<ul>{{ loop(item.children) }}</ul>{% endif %}</li>
   {%- endfor %}
 </ul>
 {%- endmacro -%}
@@ -47,7 +47,10 @@
     page isn't there. -#}
 {%- set versions = page.versions if site.versions and site.versions | length > 1 else [] -%}
 <!doctype html>
-<html lang="{{ site.language | default('en') }}">
+{#- The site's language and territory, which little gives every site, like
+    en-US: the language alone, on a site that leaves its territory blank.
+    Search indexes each page by it, so it's the site's on every page. #}
+<html lang="{{ site.language }}{% if site.territory %}-{{ site.territory }}{% endif %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -58,20 +61,18 @@
   {#- What a link to the page shows where it's shared, as the Open Graph
       tags that chat and social apps read: its title, as the `title` block
       writes it, and its description. They're near the top, as some apps
-      read only the start of a page. The 404 page is at no address to
-      share. #}
-  {%- if page.type != "404" %}
+      read only the start of a page. #}
   <meta property="og:title" content="{{ self.title() }}">
   {%- if description %}
   <meta property="og:description" content="{{ description }}">
   {%- endif %}
   <meta property="og:site_name" content="{{ site.name }}">
   <meta property="og:type" content="website">
-  {#- The site's language, without a region of its own, then the
-      territory, the site's or the page's own, like en_US. #}
+  {#- The site's language, then the territory, the site's or the page's
+      own, like en_US. #}
   {%- set territory = page.territory or site.territory %}
   {%- if territory %}
-  <meta property="og:locale" content="{{ site.language | default('en') | split('-') | first }}_{{ territory }}">
+  <meta property="og:locale" content="{{ site.language }}_{{ territory }}">
   {%- endif %}
   {#- A preview takes only whole addresses, which need the site's `url`. #}
   {%- if site.url %}
@@ -95,11 +96,10 @@
   {%- endif %}
   {#- X draws the image large only where a page asks it to. #}
   <meta name="twitter:card" content="{{ 'summary_large_image' if has_image else 'summary' }}">
-  {%- endif %}
   {# page.source.url is the page's own file, copied beside it: for a page
      written in Markdown, the page as Markdown, for whatever reads that
      better than HTML. #}
-  {% if page.source.url and page.source.url is endingwith(".md") %}<link rel="alternate" type="text/markdown" href="{{ page.source.url | safe }}">{% endif %}
+  {% if page.source.url and page.source.url is endingwith(".md") %}<link rel="alternate" type="text/markdown" href="{{ page.source.url }}">{% endif %}
   {# Before anything is drawn, so a page opens in the colours the reader
      chose, if they chose any; without a script, it follows the system's. #}
   <script>
@@ -173,7 +173,7 @@
             <button type="button" popovertarget="_versions"><span class="visually-hidden">Version </span>{{ site.version }}</button>
             <ul id="_versions" popover>
               {% for version in versions %}
-              <li><a href="{{ version.url | safe }}"{% if version.title == site.version %} aria-current="true"{% endif %}>{{ version.title }}</a></li>
+              <li><a href="{{ version.url }}"{% if version.title == site.version %} aria-current="true"{% endif %}>{{ version.title }}</a></li>
               {% endfor %}
             </ul>
           </div>
@@ -191,7 +191,7 @@
       <div class="header-actions">
         {# Switches between light and dark; it needs the theme's script. #}
         <button class="icon-button theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false">{{ icon("sun") }}{{ icon("moon") }}</button>
-        {% if site.repository.url %}<a class="icon-button repo-link" href="{{ site.repository.url | safe }}" aria-label="Repository">{{ icon("repo") }}</a>{% endif %}
+        {% if site.repository.url %}<a class="icon-button repo-link" href="{{ site.repository.url }}" aria-label="Repository">{{ icon("repo") }}</a>{% endif %}
       </div>
     </div>
     {% if site.search.enabled %}
@@ -221,7 +221,7 @@
         {%- set children = loop(item.children) if item.children else "" %}
         <li{% if item.children %} class="nav-group"{% endif %}>
           {% if item.url %}
-          <a href="{{ item.url | safe }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ breakable(item.title) }}</a>
+          <a href="{{ item.url }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ breakable(item.title) }}</a>
           {% endif %}
           {% if item.children and loop.depth > 1 %}
           <details{% if item.url == page.url or 'aria-current="page"' in children %} open{% endif %}>
@@ -250,7 +250,7 @@
            the version, and links to the one at the root. #}
         {% set root_version = versions | selectattr("root") | first %}
         {% if root_version and site.version != root_version.title %}
-        <p class="version-note" role="note">These docs are for version <strong>{{ site.version }}</strong>. <a href="{{ root_version.url | safe }}">Go to version {{ root_version.title }}</a></p>
+        <p class="version-note" role="note">These docs are for version <strong>{{ site.version }}</strong>. <a href="{{ root_version.url }}">Go to version {{ root_version.title }}</a></p>
         {% endif %}
 
         {# page.breadcrumb.items is what's above this page in the nav, from
@@ -260,7 +260,7 @@
         <nav class="breadcrumbs" aria-label="Breadcrumbs">
           <ol>
             {% for crumb in page.breadcrumb.items %}
-            <li>{% if crumb.url %}<a href="{{ crumb.url | safe }}">{{ breakable(crumb.title) }}</a>{% else %}{{ breakable(crumb.title) }}{% endif %}</li>
+            <li>{% if crumb.url %}<a href="{{ crumb.url }}">{{ breakable(crumb.title) }}</a>{% else %}{{ breakable(crumb.title) }}{% endif %}</li>
             {% endfor %}
             <li><span aria-current="page">{{ breakable(page.title) }}</span></li>
           </ol>
@@ -286,8 +286,8 @@
         {% set file = page.repository %}
         {% if file.edit.url or file.view.url %}
         <div class="page-links">
-          {% if file.edit.url %}<a href="{{ file.edit.url | safe }}">{{ icon("edit") }}<span>Edit this page</span></a>{% endif %}
-          {% if file.view.url %}<a href="{{ file.view.url | safe }}">{{ icon("source") }}<span>View source of this page</span></a>{% endif %}
+          {% if file.edit.url %}<a href="{{ file.edit.url }}">{{ icon("edit") }}<span>Edit this page</span></a>{% endif %}
+          {% if file.view.url %}<a href="{{ file.view.url }}">{{ icon("source") }}<span>View source of this page</span></a>{% endif %}
         </div>
         {% endif %}
 
@@ -296,13 +296,13 @@
         {% if page.previous or page.next %}
         <nav class="pager" aria-label="Previous and next pages">
           {% if page.previous %}
-          <a class="pager-prev" href="{{ page.previous.url | safe }}" rel="prev">
+          <a class="pager-prev" href="{{ page.previous.url }}" rel="prev">
             <span class="pager-label">{{ icon("prev") }}Previous</span>
             <span class="pager-title">{{ breakable(page.previous.title) }}</span>
           </a>
           {% endif %}
           {% if page.next %}
-          <a class="pager-next" href="{{ page.next.url | safe }}" rel="next">
+          <a class="pager-next" href="{{ page.next.url }}" rel="next">
             <span class="pager-label">Next{{ icon("next") }}</span>
             <span class="pager-title">{{ breakable(page.next.title) }}</span>
           </a>

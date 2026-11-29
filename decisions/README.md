@@ -101,3 +101,5 @@ made, and link to each other.
 - [0089 — A page's `view` and `edit` links to its repository](0089-a-pages-view-and-edit-links.md)
 - [0090 — A plugin for sitemaps](0090-a-plugin-for-sitemaps.md)
 - [0091 — Link previews, as Open Graph tags](0091-link-previews-as-open-graph-tags.md)
+- [0092 — A `/` in a template, as it's written](0092-a-slash-in-a-template-as-its-written.md)
+- [0093 — A site's language and territory, from little](0093-a-sites-language-and-territory-from-little.md)
