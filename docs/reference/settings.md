@@ -45,7 +45,6 @@ any of them:
 | `repository.owner`, `repository.name` | from `repository.url` | the repository's owner and name, like `withlittle` and `little`, for a theme to show |
 | `navigation.items` | the source's pages and folders, [sorted by title](../writing/navigation.md#the-nav) | the site's [nav](../writing/navigation.md#writing-the-nav-yourself) |
 | `navigation.prune` | `false` | whether each page's nav lists [only the folders the page is in](../writing/navigation.md#pruning-the-nav) |
-
 | `search.enabled` | `false`; `true` in the built-in theme | whether the site's [indexed for search](../writing/search.md) |
 | `search.exclude` | none | the URLs of the pages [left out of search](../writing/search.md#leaving-pages-out), each with those under it |
 | `markdown` | GitHub's extensions | the [extensions to Markdown](../writing/markdown.md#choosing-markdowns-extensions) pages are written with |
