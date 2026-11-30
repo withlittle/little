@@ -36,12 +36,16 @@ site:
   # built-in copy.
   theme:
     source: ./theme
-    # The footer's links: the manual's sitemap, which the sitemap plugin
-    # writes, and little's releases.
+    # The footer's links: withlittle on GitHub, the files its projects
+    # share, and the manual's sitemap, which the sitemap plugin writes.
     footer:
       links:
+        - { title: GitHub, url: https://github.com/withlittle }
+        - { title: Contributing, url: https://github.com/withlittle/.github?tab=contributing-ov-file }
+        - { title: License, url: https://github.com/withlittle/.github?tab=MIT-1-ov-file }
+        - { title: Security, url: https://github.com/withlittle/.github?tab=security-ov-file }
+        - { title: Accessibility, url: https://github.com/withlittle/.github?tab=accessibility-ov-file }
         - { title: Sitemap, url: /sitemap.xml }
-        - { title: Releases, url: https://github.com/withlittle/little/releases }
 
   # The plugins that read the pages in other formats, each written in the
   # format it describes: jupyter, for docs/plugins/jupyter.ipynb,
