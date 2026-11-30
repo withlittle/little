@@ -25,12 +25,23 @@ site:
   # Where the site's source is, so each page can link to its file there.
   repository:
     url: https://github.com/withlittle/little
+  # Who holds the manual's copyright, and the licence it's under, for the
+  # notice in each page's footer.
+  copyright:
+    holder: withlittle
+    rights: Released under the MIT licence.
 
   # The built-in theme is compiled from ./theme; building with the folder
   # instead means editing it live-reloads. Without this, little uses its
   # built-in copy.
   theme:
     source: ./theme
+    # The footer's links: the manual's sitemap, which the sitemap plugin
+    # writes, and little's releases.
+    footer:
+      links:
+        - { title: Sitemap, url: /sitemap.xml }
+        - { title: Releases, url: https://github.com/withlittle/little/releases }
 
   # The plugins that read the pages in other formats, each written in the
   # format it describes: jupyter, for docs/plugins/jupyter.ipynb,

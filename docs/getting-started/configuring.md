@@ -1,6 +1,6 @@
 ---
 title: Configuring
-description: Name your site, and choose its language, logo, colours, fonts, folders, and repository, in little.yml.
+description: Name your site, and choose its language, logo, colours, fonts, folders, repository, and footer, in little.yml.
 ---
 
 # Configuring
@@ -41,8 +41,12 @@ Each goes under `site`:
 | `theme.fonts.heading` | the body's | the headings', and the site's name's |
 | `theme.fonts.code` | the system's monospace | code's |
 | `theme.radius` | `0.5rem` | how round corners are |
+| `theme.footer.links` | none | the [links in the footer](#adding-links-to-the-footer) |
 | `search.enabled` | `true` | the [search](../writing/search.md) box in the header, and its index |
 | `repository.url` | none | links to the [repository](#choosing-the-sites-repository), and to each page's file in it |
+| `copyright.holder` | none | who the [copyright notice](#adding-a-copyright-notice) in the footer names |
+| `copyright.rights` | `All rights reserved.` | what the notice says after the holder |
+| `copyright.enabled` | `true` | whether a site with a `holder` shows the notice |
 | `generator.enabled` | `true` | the line in the footer, and the tag in each page, that [say what built the site](#saying-what-built-the-site) |
 
 ## Choosing the site's language
@@ -173,6 +177,51 @@ A page's [frontmatter](../writing/frontmatter.md#frontmatter-wins) can turn
 its own links off, or change a link's `url`, on a page that's generated
 from something else.
 
+## Adding a copyright notice
+
+To show a copyright notice in each page's footer, name who holds your
+site's copyright:
+
+```yaml
+# little.yml
+site:
+  copyright:
+    holder: My Project
+```
+
+The built-in theme writes `© 2026 My Project. All rights reserved.`, with
+the year your site [last changed](../reference/template-data.md#dates), as
+git has it, or the year it's built, for a site that isn't in git.
+
+To say something else after the holder, set `rights` beside it, like
+`rights: Released under the MIT licence.`, or leave it blank to say
+nothing. To show no notice on a site whose theme names a holder, set
+`enabled: false`.
+
+## Adding links to the footer
+
+To link to pages like your privacy policy from each page's footer, list
+them under `theme`, as `footer.links`:
+
+```yaml
+# little.yml
+site:
+  theme:
+    footer:
+      links:
+        - { title: Privacy, url: /privacy }
+        - { title: Contact, url: mailto:hello@example.com }
+        - { title: Mastodon, url: https://mastodon.example/@my-project }
+```
+
+Each `url` is a page's or a file's URL from the root of your site, so the
+first of these leads to `docs/privacy.md`, or a whole address, for anything
+that's elsewhere. The footer shows the links in the order you list them.
+
+On a site with [versions](../writing/versions.md), a URL from the root of
+the site leads to each version's own page. To link to one page from them
+all, give its whole address.
+
 ## Saying what built the site
 
 The built-in theme says your site is built with little, twice on each
@@ -188,4 +237,4 @@ site:
     enabled: false
 ```
 
-The page then has no footer.
+A page with no copyright notice or links then has no footer.

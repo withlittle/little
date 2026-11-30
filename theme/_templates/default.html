@@ -12,6 +12,7 @@
 {%- elif name == "source" -%}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10.5 12.5L8.5 14.5l2 2M13.5 12.5l2 2-2 2"/>
 {%- elif name == "prev" -%}<path d="M15 6l-6 6 6 6"/>
 {%- elif name == "next" -%}<path d="M9 6l6 6-6 6"/>
+{%- elif name == "heart" -%}<path d="M12 20.2 4.5 12.4A4.6 4.6 0 1 1 12 7.3a4.6 4.6 0 1 1 7.5 5.1z"/>
 {%- endif -%}
 </svg>
 {%- endmacro -%}
@@ -355,12 +356,50 @@
       {% endif %}
     </main>
 
-    {# Under the page, beside the nav, where it's a column: what built the
-       site, as `site.generator` names it, with a link to it. A site that
-       doesn't say what built it has no footer. #}
-    {% if site.generator.enabled %}
+    {#- The site's copyright notice, for a site that names who holds its
+        copyright, as `site.copyright`'s `holder`, unless it turns the
+        group's `enabled` off. The group is the site's, as its name is,
+        whatever its theme. -#}
+    {%- set copyright = site.copyright if site.copyright is mapping else {} -%}
+    {%- set holder = copyright.holder if copyright.enabled else "" -%}
+    {#- The footer's links: `site.theme.footer.links`, a list, each with a
+        `title` and a `url`, from the root of the site, like the theme's
+        own URLs, or a whole address. They're under `site.theme`, as the
+        footer is the theme's, not the site's. One without both is passed
+        over. -#}
+    {%- set footer = site.theme.footer if site.theme.footer is mapping else {} -%}
+    {%- set links = footer.links | selectattr("title") | selectattr("url") | list if footer.links is sequence else [] -%}
+    {# Under the page, beside the nav, where it's a column: to one side, the
+       notice, and what built the site; to the other, the links. A site with
+       none of the three has no footer. #}
+    {% if holder or site.generator.enabled or links %}
     <footer class="site-footer">
-      <p>Built with <a href="{{ site.generator.url }}">{{ site.generator.name }}</a></p>
+      {% if holder or site.generator.enabled %}
+      <div class="footer-notices">
+        {# The notice has the year the site last changed, as git has it, or,
+           where git can't say, the year it was built, then its holder, and
+           the group's `rights`, what the site says of them, if anything. A
+           holder's own full stop, like that of "Example Inc.", ends its
+           sentence. #}
+        {% if holder %}
+        <p class="footer-copyright">&copy; {{ site.modified | default(site.built) | dateformat(format="%Y") }} {{ holder }}{% if not holder is endingwith(".") %}.{% endif %}{% if copyright.rights %} {{ copyright.rights }}{% endif %}</p>
+        {% endif %}
+        {# What built the site, as `site.generator` names it, with a link to
+           it. #}
+        {% if site.generator.enabled %}
+        <p class="footer-generator">{{ icon("heart") }}<span>Built with <a href="{{ site.generator.url }}">{{ site.generator.name }}</a>.</span></p>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if links %}
+      <nav class="footer-links" aria-label="Footer">
+        <ul>
+          {% for link in links %}
+          <li><a href="{{ link.url | url }}"{% if link.url | url == page.url %} aria-current="page"{% endif %}>{{ link.title }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
     </footer>
     {% endif %}
   </div>

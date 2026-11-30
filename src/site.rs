@@ -6240,7 +6240,7 @@ mod tests {
         let version = env!("CARGO_PKG_VERSION");
         let tag = format!(r#"<meta name="generator" content="little {version}">"#);
         let manual = "https://withlittle.github.io/little/";
-        let credit = format!(r#"<p>Built with <a href="{manual}">little</a></p>"#);
+        let credit = format!(r#"<span>Built with <a href="{manual}">little</a>.</span>"#);
         for path in ["index.html", "guide.html", NOT_FOUND_FILE] {
             let page = read(path);
             assert_eq!(page.matches(&tag).count(), 1, "{page}");
@@ -6293,6 +6293,134 @@ mod tests {
         // sets, so it has nothing to say, whatever it tests.
         let off = "  generator:\n    enabled: false\n    name: Ours\n";
         assert_eq!(home(off), "|||off");
+    }
+
+    #[test]
+    fn the_builtin_theme_writes_a_sites_copyright_notice() {
+        let (_tmp, site) = scratch(&[
+            ("docs/README.md", "# Home\n"),
+            ("docs/guide.md", "# Guide\n"),
+        ]);
+        let time = git::tests::when("2026-11-19T02:37:42Z");
+        // Each page of a site with these settings, built in 2026.
+        let pages = |settings: &str| {
+            fs::write(site.join("little.yml"), format!("site:\n{settings}")).unwrap();
+            build_as_of(&site, time).unwrap();
+            ["index.html", "guide.html", NOT_FOUND_FILE]
+                .map(|path| fs::read_to_string(site.join("dist").join(path)).unwrap())
+        };
+        // The notice each page has, which is the same on all three.
+        let notice = |settings: &str| {
+            let [home, guide, not_found] = pages(settings).map(|page| {
+                let line = page.lines().find(|line| line.contains("footer-copyright"));
+                line.map(|line| line.trim().to_string())
+            });
+            assert_eq!((&guide, &not_found), (&home, &home));
+            home
+        };
+        let says = |text: &str| Some(format!(r#"<p class="footer-copyright">{text}</p>"#));
+
+        // A site that doesn't name who holds its copyright has no notice.
+        assert_eq!(notice("  name: My Project\n"), None);
+
+        // One that does has the year it was built, as it isn't in a
+        // repository, for git to say when it last changed, its holder, and
+        // what the theme says of its rights.
+        let holder = "  copyright:\n    holder: My Project\n";
+        assert_eq!(
+            notice(holder),
+            says("&copy; 2026 My Project. All rights reserved.")
+        );
+        // The year the site last changed comes before the build's.
+        assert_eq!(
+            notice(&format!("{holder}  modified: 2025-03-01T10:00:00Z\n")),
+            says("&copy; 2025 My Project. All rights reserved.")
+        );
+
+        // What it says of its rights is the site's to change, or to leave
+        // out.
+        let licensed = format!("{holder}    rights: Released under the MIT licence.\n");
+        assert_eq!(
+            notice(&licensed),
+            says("&copy; 2026 My Project. Released under the MIT licence.")
+        );
+        assert_eq!(
+            notice(&format!("{holder}    rights:\n")),
+            says("&copy; 2026 My Project.")
+        );
+        // A holder's own full stop ends its sentence.
+        assert_eq!(
+            notice("  copyright:\n    holder: Smith & Sons Inc.\n"),
+            says("&copy; 2026 Smith &amp; Sons Inc. All rights reserved.")
+        );
+
+        // Turned off, a site has no notice, whatever names its holder.
+        assert_eq!(notice(&format!("{holder}    enabled: false\n")), None);
+
+        // A site that doesn't say what built it keeps its footer, for its
+        // notice.
+        let alone = format!("{holder}  generator:\n    enabled: false\n");
+        for page in pages(&alone) {
+            assert!(page.contains(r#"<footer class="site-footer">"#), "{page}");
+            assert!(page.contains("footer-copyright"), "{page}");
+            assert!(!page.contains("Built with"), "{page}");
+        }
+    }
+
+    #[test]
+    fn the_builtin_theme_writes_its_footers_links() {
+        let site_cfg = |links: &str| {
+            format!(
+                "site:\n  url: https://example.com/docs\n  generator:\n    enabled: false\n  \
+                 theme:\n    footer:\n      links:{links}\n"
+            )
+        };
+        let listed = "\n        - { title: Privacy, url: /privacy }\n        \
+                      - { title: Contact, url: mailto:hello@example.com }\n        \
+                      - { title: Source, url: https://example.com/source }\n        \
+                      - { title: No address }\n        \
+                      - { url: /no-title }";
+        let (_tmp, site) = scratch(&[
+            ("little.yml", &site_cfg(listed)),
+            ("docs/README.md", "# Home\n"),
+            ("docs/privacy.md", "# Privacy\n"),
+        ]);
+        build(&site).unwrap();
+        let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
+        // The links in a page's footer, each as it's written.
+        let links = |page: &str| -> Vec<String> {
+            let (_, footer) = page.split_once(r#"<nav class="footer-links""#).unwrap();
+            let (footer, _) = footer.split_once("</nav>").unwrap();
+            let links = footer.lines().map(str::trim);
+            (links.filter(|line| line.starts_with("<li>")))
+                .map(String::from)
+                .collect()
+        };
+
+        // Each link with a title and a URL, in the order they're listed: one
+        // from the root of the site has the path of the site's `url`, and
+        // any other is as it's written.
+        let contact = r#"<li><a href="mailto:hello@example.com">Contact</a></li>"#;
+        let source = r#"<li><a href="https://example.com/source">Source</a></li>"#;
+        for path in ["index.html", NOT_FOUND_FILE] {
+            let privacy = r#"<li><a href="/docs/privacy">Privacy</a></li>"#;
+            assert_eq!(links(&read(path)), [privacy, contact, source], "{path}");
+        }
+        // The link to the page a reader is on is marked.
+        let privacy = r#"<li><a href="/docs/privacy" aria-current="page">Privacy</a></li>"#;
+        assert_eq!(links(&read("privacy.html")), [privacy, contact, source]);
+
+        // A site with no links has no list of them, and, with nothing else
+        // to say, no footer.
+        for none in ["", " []"] {
+            fs::write(site.join("little.yml"), site_cfg(none)).unwrap();
+            build(&site).unwrap();
+            for path in ["index.html", "privacy.html", NOT_FOUND_FILE] {
+                let page = read(path);
+                assert!(!page.contains("footer-links"), "{page}");
+                assert!(!page.contains("<footer"), "{page}");
+            }
+        }
     }
 
     #[test]

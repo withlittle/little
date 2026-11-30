@@ -1,6 +1,9 @@
 # 0095 — What built a site, as `site.generator`
 
-- Status: accepted
+- Status: accepted; amended by
+  [0096](./0096-the-built-in-themes-footer.md), which leaves a site that
+  turns `generator` off its footer, if it has a copyright notice or links,
+  and has the footer's line read "Built with little.", after a heart
 - Date: 2026-11-29
 
 ## Context
