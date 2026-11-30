@@ -16,7 +16,10 @@
   `source_url`, `edit_url`, and the one `enabled` over both, and by
   [0094](./0094-a-sites-logo-and-icon.md), which sets a site's logo under
   `site`, not `site.theme`, as its `url` and another for a dark page, with
-  its `icon` beside it
+  its `icon` beside it, and by
+  [0096](./0096-the-built-in-themes-footer.md), which has `site.theme` hold
+  what a part the theme draws holds, like its footer's links, beside how
+  the site looks
 - Date: 2026-11-18
 - Amends: [0002](./0002-theme-structure.md),
   [0003](./0003-choosing-and-layering-themes.md),

@@ -32,6 +32,9 @@ to look like this manual. It has a sidebar of the site's
 [nav](../writing/navigation.md#the-nav), a table of contents, breadcrumbs,
 previous and next pages, a search box, links to your
 [repository](../getting-started/configuring.md#choosing-the-sites-repository),
+a footer for your
+[copyright notice](../getting-started/configuring.md#adding-a-copyright-notice)
+and [links](../getting-started/configuring.md#adding-links-to-the-footer),
 and, on a site with versions, a
 [menu of them](../writing/versions.md#the-menu-of-versions).
 [Configuring](../getting-started/configuring.md#the-built-in-themes-settings)

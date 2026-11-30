@@ -105,3 +105,4 @@ made, and link to each other.
 - [0093 — A site's language and territory, from little](0093-a-sites-language-and-territory-from-little.md)
 - [0094 — A site's logo and icon](0094-a-sites-logo-and-icon.md)
 - [0095 — What built a site, as `site.generator`](0095-what-built-a-site-as-site-generator.md)
+- [0096 — The built-in theme's footer](0096-the-built-in-themes-footer.md)

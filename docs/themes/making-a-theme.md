@@ -349,17 +349,34 @@ like one that isn't committed yet.
 
 ## A copyright notice
 
-`site.built` is when little builds the site, so a theme's copyright notice
-stays current without editing it each January:
+A site's `copyright` is a
+[key of its own](../reference/settings.md#your-own-settings), which the
+built-in theme
+[reads](../getting-started/configuring.md#adding-a-copyright-notice), so a
+theme that reads it suits a site as it is. Set what a site can leave out,
+its `enabled` and its `rights`, in your theme's `little.yml`:
 
-```html
-<footer>&copy; {{ site.built | dateformat(format="%Y") }} {{ site.name }}. All rights reserved.</footer>
+```yaml
+# my-theme/little.yml
+site:
+  copyright:
+    enabled: true
+    rights: All rights reserved.
 ```
 
-For the year the site last changed, write
-`site.modified | default(site.built)` in its place: `site.modified` is
-when the site's newest commit was made, and a site that isn't in git has
-none. The built-in theme shows no notice, and no dates.
+Write the notice for a site that names its `holder`:
+
+```html
+{% if site.copyright.enabled and site.copyright.holder %}
+<p>&copy; {{ site.modified | default(site.built) | dateformat(format="%Y") }}
+  {{ site.copyright.holder }}. {{ site.copyright.rights }}</p>
+{% endif %}
+```
+
+`site.modified` is when the site's newest commit was made, so the notice
+has the year the site last changed, without editing it each January.
+`site.built`, when little builds the site, stands in on a site that isn't
+in git, which has no `site.modified`.
 
 ## What built the site
 

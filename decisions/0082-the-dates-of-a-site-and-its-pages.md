@@ -1,6 +1,9 @@
 # 0082 — The dates of a site and its pages
 
-- Status: accepted
+- Status: accepted; amended by
+  [0096](./0096-the-built-in-themes-footer.md), which has the built-in
+  theme show a copyright notice, with the year of `site.modified`, for a
+  site that names who holds its copyright
 - Date: 2026-11-19
 - Supersedes: [0026](./0026-the-year-a-site-is-built.md)
 - Amends: [0027](./0027-drawing-mermaid-diagrams.md),

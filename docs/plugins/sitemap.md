@@ -64,6 +64,10 @@ can name it in its `robots.txt` instead, a file in `docs/`:
 Sitemap: https://example.com/sitemap.xml
 ```
 
+To link to it from each page, with the built-in theme, add
+`{ title: Sitemap, url: /sitemap.xml }` to the
+[footer's links](../getting-started/configuring.md#adding-links-to-the-footer).
+
 ## Versions
 
 On a site with [versions](../writing/versions.md), each version has a

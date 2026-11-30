@@ -4,8 +4,9 @@
 # `theme.enabled` or `theme.source` here.
 site:
   name: "Documentation"
-  # How a site looks: the settings the stylesheet's tokens are worked out
-  # from, which the template writes into each page.
+  # The theme's own settings. Most are how a site looks: the settings the
+  # stylesheet's tokens are worked out from, which the template writes into
+  # each page.
   theme:
     # One colour each, in quotes, as YAML reads what follows a # as a comment.
     # The theme takes a colour's hue and its strength, and chooses each
@@ -25,6 +26,17 @@ site:
       code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
     # How round corners are: a CSS length, or 0 for square ones.
     radius: 0.5rem
+    # `footer.links`, the footer's links, has no default: a site lists each
+    # with a `title` and a `url`, from the root of the site, like /privacy,
+    # or a whole address.
+  # The site's copyright notice, in the footer, for a site that names who
+  # holds its copyright, as `holder`, which has no default either: only the
+  # site knows. `rights` is what the notice says after the holder, and
+  # `enabled` is `false` for a site that shows no notice, whatever names its
+  # holder.
+  copyright:
+    enabled: true
+    rights: All rights reserved.
   # This theme has a search box, so index each site for it.
   search:
     enabled: true
