@@ -19,13 +19,12 @@ the folder of your module's `go.mod`:
 
 ```yaml
 # little.yml
-site:
-  plugins:
-    godoc:
-      wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
-      read: .
-      title: API reference
-      url: /api
+plugins:
+  godoc:
+    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
+    read: .
+    title: API reference
+    url: /api
 ```
 
 - `read` names the folder of the module's `go.mod`: `.` where the module is
@@ -46,14 +45,13 @@ add another entry under `plugins`, with another name, and the same `wasm`:
 
 ```yaml
 # little.yml
-site:
-  plugins:
-    core_api:
-      wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
-      read: ./core
-    cli_api:
-      wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
-      read: ./cli
+plugins:
+  core_api:
+    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
+    read: ./core
+  cli_api:
+    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
+    read: ./cli
 ```
 
 ## Its pages

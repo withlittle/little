@@ -78,15 +78,14 @@ To give diagrams your colours, start from Mermaid's `base` theme, and
 
 ```yaml
 # little.yml
-site:
-  theme:
-    mermaid:
-      theme: base
-      themeVariables:
-        primaryColor: "#f3eefc"
-        primaryBorderColor: "#6f42c1"
-        lineColor: "#6f42c1"
-        fontFamily: Inter, sans-serif
+theme:
+  mermaid:
+    theme: base
+    themeVariables:
+      primaryColor: "#f3eefc"
+      primaryBorderColor: "#6f42c1"
+      lineColor: "#6f42c1"
+      fontFamily: Inter, sans-serif
 ```
 
 - Mermaid's `theme` is one of its own: `default`, `base`, `dark`, `forest`,
@@ -110,4 +109,4 @@ set `mermaid: { theme: dark }`.
 
 With [`markdown.mermaid: false`](#choosing-how-diagrams-are-drawn), the
 theme's script draws diagrams, and can read these settings as
-`site.theme.mermaid`.
+`theme.mermaid`.

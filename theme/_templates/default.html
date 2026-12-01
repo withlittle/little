@@ -159,7 +159,7 @@
   {% endif %}
   <link rel="stylesheet" href="{{ '/assets/style.css' | url }}">
   <script src="{{ '/assets/script.js' | url }}" defer></script>
-  {# The site's settings for its look, under site.theme, are the settings
+  {# The theme's settings for the site's look, under theme, are the settings
      the stylesheet's tokens are worked out from: its colours, its fonts, and
      how round its corners are. The theme's little.yml sets each, so the
      stylesheet has no defaults of its own, but for the font of headings,
@@ -167,7 +167,7 @@
      first layer, with its tokens, so a stylesheet outside a layer still wins
      over them. A radius of 0 is written with a unit, as the stylesheet
      multiplies it. #}
-  {% set look = site.theme %}
+  {% set look = theme %}
   <style>
     @layer little.tokens {
       :root {
@@ -362,12 +362,11 @@
         whatever its theme. -#}
     {%- set copyright = site.copyright if site.copyright is mapping else {} -%}
     {%- set holder = copyright.holder if copyright.enabled else "" -%}
-    {#- The footer's links: `site.theme.footer.links`, a list, each with a
+    {#- The footer's links: `theme.footer.links`, a list, each with a
         `title` and a `url`, from the root of the site, like the theme's
-        own URLs, or a whole address. They're under `site.theme`, as the
-        footer is the theme's, not the site's. One without both is passed
-        over. -#}
-    {%- set footer = site.theme.footer if site.theme.footer is mapping else {} -%}
+        own URLs, or a whole address. They're under `theme`, as the footer
+        is the theme's, not the site's. One without both is passed over. -#}
+    {%- set footer = theme.footer if theme.footer is mapping else {} -%}
     {%- set links = footer.links | selectattr("title") | selectattr("url") | list if footer.links is sequence else [] -%}
     {# Under the page, beside the nav, where it's a column: to one side, the
        notice, and what built the site; to the other, the links. A site with

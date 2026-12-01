@@ -1779,10 +1779,10 @@ pub(crate) mod tests {
         assert_eq!(
             error(json!({ "merge": { "site": { "source": { "directory": "./elsewhere" } } } })),
             "plugin `test`'s `config` hook changes `site.source`, but plugins can't change \
-             `site.theme.enabled`, `site.theme.source`, `site.plugins`, `site.source`, \
-             `site.destination`, or `site.serve`"
+             `theme.enabled`, `theme.source`, `plugins`, `site.source`, `site.destination`, or \
+             `site.serve`"
         );
-        // A setting little can't use, or one beside `site` and `page`.
+        // A setting little can't use, or one beside the four groups.
         for merge in [
             json!({ "page": { "outline": { "depth": { "max": 9 } } } }),
             json!({ "title": "Hooked" }),

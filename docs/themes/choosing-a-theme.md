@@ -11,9 +11,8 @@ with its [built-in theme](#the-built-in-theme), unless you set
 
 ```yaml
 # little.yml
-site:
-  theme:
-    source: ../shared/my-theme
+theme:
+  source: ../shared/my-theme
 ```
 
 | `theme.source` | The site is built with… |
@@ -91,9 +90,8 @@ the first build downloads it:
 
 ```yaml
 # little.yml
-site:
-  theme:
-    source: https://example.com/my-theme-1.0.tar.gz
+theme:
+  source: https://example.com/my-theme-1.0.tar.gz
 ```
 
 The archive must hold the theme in a single folder, like the archive a git
@@ -117,11 +115,10 @@ theme can be just a `little.yml` that builds on a downloaded one:
 
 ```yaml
 # company-theme/little.yml
-site:
-  theme:
-    source: https://example.com/my-theme-1.0.tar.gz
-    fonts:
-      body: "Inter, sans-serif"
+theme:
+  source: https://example.com/my-theme-1.0.tar.gz
+  fonts:
+    body: "Inter, sans-serif"
 ```
 
 A site that uses it cascades **little → my-theme → company-theme → site**.

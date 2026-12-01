@@ -95,12 +95,17 @@ style.
 
 ## A theme's config
 
-A theme's `little.yml` sets defaults beneath the site's own, for what its
-templates use, like `name`, and for those of little's
+A theme's `little.yml` sets defaults beneath the site's own: for the
+theme's own settings, under `theme`, for what its templates use of the
+site's, like `name`, and for those of little's
 [settings](../reference/settings.md) that suit it:
 
 ```yaml
 # my-theme/little.yml
+theme:
+  accent: "#0d9488"
+  footer:
+    links: []
 site:
   name: Documentation
   search:
@@ -113,16 +118,29 @@ page:
 
 The built-in theme's
 [`little.yml`](https://github.com/withlittle/little/blob/main/theme/little.yml)
-is like this. Under `site`, a theme might set:
+is like this.
+
+`theme` is yours: name its settings as you like, for whatever your theme
+draws, like its colours, or its footer's links. Your templates get them as
+[`theme`](../reference/template-data.md#theme), like `{{ theme.accent }}`,
+and a site changes one under `theme` in its own `little.yml`. little reads
+only three of them:
+
+- `theme.source` and `theme.enabled`, to
+  [build on another theme](choosing-a-theme.md#building-on-another-theme).
+- `theme.mermaid`, for [its diagrams' look](../writing/diagrams.md#choosing-how-diagrams-look).
+
+Under `site`, a theme might set:
 
 - `search.enabled`, for a theme with a [search box](#a-search-box).
 - `markdown.highlight`, for the
   [classes its CSS colours](../writing/code.md#choosing-how-code-is-highlighted).
 - `markdown.math: tex` and `markdown.mermaid: false`, for a theme that
   [renders math, or draws diagrams, with a script](styling-markdown.md#loading-a-script-a-site-needs).
-- `theme.mermaid`, for [its diagrams' look](../writing/diagrams.md#choosing-how-diagrams-look).
-- `theme.source`, to [build on another theme](choosing-a-theme.md#building-on-another-theme).
-- `plugins`, for [plugins](../plugins/using-plugins.md) its sites use.
+
+Under `plugins`, it names the [plugins](../plugins/using-plugins.md) its
+sites use, and its templates get those a site uses as
+[`plugins`](../reference/template-data.md#plugins).
 
 Under `page`, it might set `outline.depth.max`, for the headings its
 [tables of contents](../writing/navigation.md#tables-of-contents) list, or

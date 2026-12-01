@@ -990,7 +990,7 @@ mod tests {
             &[
                 (
                     "little.yml",
-                    "site:\n  theme:\n    source: ./theme\n  \
+                    "theme:\n  source: ./theme\nsite:\n  \
                      url: https://withlittle.github.io/little\n",
                 ),
                 BARE_THEME[1],
@@ -1028,7 +1028,7 @@ mod tests {
             &[
                 (
                     "little.yml",
-                    "site:\n  theme:\n    source: ./theme\n  \
+                    "theme:\n  source: ./theme\nsite:\n  \
                      url: https://withlittle.github.io/little\n",
                 ),
                 BARE_THEME[1],
@@ -1073,7 +1073,7 @@ mod tests {
             &[
                 (
                     "little.yml",
-                    "site:\n  theme:\n    source: ./theme\n  \
+                    "theme:\n  source: ./theme\nsite:\n  \
                      url: https://withlittle.github.io/little\n",
                 ),
                 BARE_THEME[1],
@@ -1176,7 +1176,7 @@ mod tests {
             &[
                 (
                     "little.yml",
-                    "site:\n  theme:\n    source: ./theme\n  \
+                    "theme:\n  source: ./theme\nsite:\n  \
                      url: https://withlittle.github.io/little\n",
                 ),
                 // The second stylesheet leaves out the site's path.
@@ -1415,7 +1415,7 @@ mod tests {
         init(&site);
         commit_all(&site);
         git_in(&site, &["tag", "v1.4"]);
-        let site_cfg = "site:\n  theme:\n    source: ./theme\n  url: https://example.com/proj\n  \
+        let site_cfg = "theme:\n  source: ./theme\nsite:\n  url: https://example.com/proj\n  \
                         versions:\n    - { title: \"2.0\", url: / }\n    \
                         - { title: \"1.4\", url: /1.4, ref: v1.4 }\n";
         fs::write(site.join("little.yml"), site_cfg).unwrap();

@@ -19,14 +19,13 @@ the folder your package's code is in, and the package's name:
 
 ```yaml
 # little.yml
-site:
-  plugins:
-    jsdoc:
-      wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
-      read: ./src
-      package: my-lib
-      title: API reference
-      url: /api
+plugins:
+  jsdoc:
+    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
+    read: ./src
+    package: my-lib
+    title: API reference
+    url: /api
 ```
 
 - `read` names the folder of the code you write, in TypeScript or
@@ -48,16 +47,15 @@ another entry under `plugins`, with another name, and the same `wasm`:
 
 ```yaml
 # little.yml
-site:
-  plugins:
-    core_api:
-      wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
-      read: ./packages/core/src
-      package: "@my-org/core"
-    cli_api:
-      wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
-      read: ./packages/cli/src
-      package: "@my-org/cli"
+plugins:
+  core_api:
+    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
+    read: ./packages/core/src
+    package: "@my-org/core"
+  cli_api:
+    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
+    read: ./packages/cli/src
+    package: "@my-org/cli"
 ```
 
 ## Its pages

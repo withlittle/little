@@ -22,7 +22,8 @@ prints every setting your site ends up with, and
 
 ## The built-in theme's settings
 
-Each goes under `site`:
+Each goes under `site`, but for those that start with `theme`, the theme's
+own, which go under `theme`, beside it:
 
 | Key | Default | Used for |
 | --- | ------- | -------- |
@@ -110,13 +111,12 @@ are from `theme`:
 
 ```yaml
 # little.yml
-site:
-  theme:
-    colors:
-      primary: "#0d9488"
-    fonts:
-      heading: Georgia, serif
-    radius: 0.25rem
+theme:
+  colors:
+    primary: "#0d9488"
+  fonts:
+    heading: Georgia, serif
+  radius: 0.25rem
 ```
 
 Put a colour in quotes, as YAML reads what follows a `#` as a comment. The
@@ -205,13 +205,12 @@ them under `theme`, as `footer.links`:
 
 ```yaml
 # little.yml
-site:
-  theme:
-    footer:
-      links:
-        - { title: Privacy, url: /privacy }
-        - { title: Contact, url: mailto:hello@example.com }
-        - { title: Mastodon, url: https://mastodon.example/@my-project }
+theme:
+  footer:
+    links:
+      - { title: Privacy, url: /privacy }
+      - { title: Contact, url: mailto:hello@example.com }
+      - { title: Mastodon, url: https://mastodon.example/@my-project }
 ```
 
 Each `url` is a page's or a file's URL from the root of your site, so the

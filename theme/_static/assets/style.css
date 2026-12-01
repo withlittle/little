@@ -4,7 +4,7 @@
    It's built as a system, whose tokens are in three tiers, each made only
    from the one above:
 
-   1. Settings: the few values a site sets, under `site.theme` in its
+   1. Settings: the few values a site sets, under `theme` in its
       `little.yml`, like `--primary`.
    2. Scales: the ramps and steps worked out from the settings, like
       `--primary-600`, `--text-sm`, and `--space-4`.
@@ -28,7 +28,7 @@
     /* 1. Settings -------------------------------------------------------- */
 
     /* These have no values here. The theme's template writes each into the
-       page, from the site's `site.theme`, whose defaults are in the theme's
+       page, from the site's `theme`, whose defaults are in the theme's
        `little.yml`:
 
        --primary, --info, --success, --warning, --danger

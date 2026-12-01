@@ -474,6 +474,11 @@ struct Source {
     /// Every page's settings, merged, which each page's frontmatter goes
     /// over.
     page: Mapping,
+    /// Its theme's settings, merged, which the theme gets as `theme`.
+    theme_settings: Mapping,
+    /// The plugins it uses, each by its name, with its settings, which the
+    /// theme gets as `plugins`.
+    plugins_in_use: serde_json::Map<String, serde_json::Value>,
     /// What they say of what little works out for a page.
     page_settings: PageSettings,
     /// The repository the site's source is in, if it says.
@@ -1301,6 +1306,8 @@ fn read_source(
         git_ref: checkout.as_ref().map(|checkout| checkout.git_ref.clone()),
         site: config.site.clone(),
         page: config.page.clone(),
+        theme_settings: config.theme.clone(),
+        plugins_in_use: config.plugins_in_use(),
         page_settings: config.page_settings.clone(),
         repo: config.repo.clone(),
         search: config.search.clone(),
@@ -1339,6 +1346,8 @@ fn finish(
         git_ref,
         site: values,
         page: every_page,
+        theme_settings,
+        plugins_in_use,
         page_settings: every_page_wants,
         repo,
         search,
@@ -1414,11 +1423,18 @@ fn finish(
     })?;
     let nav = nav_in(&site).context("`site.navigation.items` must be a list of links")?;
     let site_value = MjValue::from(Serde(&site));
+    // The theme's own settings, and the plugins the site uses, each with its
+    // settings, are every page's too.
+    let plugins_in_use = serde_json::Value::Object(plugins_in_use);
+    let theme_value = MjValue::from(Serde(&theme_settings));
+    let plugins_value = MjValue::from(Serde(&plugins_in_use));
     // What every page of the version is rendered from: the theme's
-    // templates, the URL their filters link under, and `site`, but for a
-    // pruned nav, which is each page's own.
+    // templates, the URL their filters link under, `theme`, `plugins`, and
+    // `site`, but for a pruned nav, which is each page's own.
     let mut shared = templates.clone();
     place.url.hash(&mut shared);
+    theme_settings.hash(&mut shared);
+    plugins_in_use.to_string().hash(&mut shared);
     let neighbours = neighbours_in(&nav);
     let trails = breadcrumbs_in(&nav, &place.url.link("/"));
     // With `site.navigation.prune`, each page gets a nav of its own, pruned
@@ -1469,7 +1485,13 @@ fn finish(
             (Some(pruned), Some(nav)) => pruned.site(nav),
             _ => site_value.clone(),
         };
-        let html = theme.render(page_type, context! { site => site, page => Serde(page) })?;
+        let ctx = context! {
+            site => site,
+            page => Serde(page),
+            theme => theme_value.clone(),
+            plugins => plugins_value.clone(),
+        };
+        let html = theme.render(page_type, ctx)?;
         let html = html.map(|html| plugins.html(url, on, html));
         anyhow::Ok(html.map(|html| {
             let lang = search::lang(&html);
@@ -3574,7 +3596,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./path/to/my/theme\n",
+                "theme:\n  source: ./path/to/my/theme\nsite:\n",
             ),
             ("docs/README.md", "# Home\n"),
             (
@@ -3655,8 +3677,8 @@ mod tests {
         assert!(!page.contains("--font-heading"), "{page}");
 
         // A site sets what it likes, and the rest stay the theme's.
-        let look = "site:\n  theme:\n    colors:\n      primary: \"#0d9488\"\n    fonts:\n      \
-                    heading: \"'Source Serif 4', serif\"\n    radius: 0\n";
+        let look = "theme:\n  colors:\n    primary: \"#0d9488\"\n  fonts:\n    \
+                    heading: \"'Source Serif 4', serif\"\n  radius: 0\n";
         write(&site, &[("little.yml", look)]);
         let page = home();
         assert!(page.contains("--primary: #0d9488;"), "{page}");
@@ -3747,12 +3769,12 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./company\n  name: My Docs\n",
+                "theme:\n  source: ./company\nsite:\n  name: My Docs\n",
             ),
             ("docs/README.md", "# Home\n"),
             (
                 "company/little.yml",
-                "site:\n  theme:\n    source: ../base\n  greeting: Hi\n",
+                "theme:\n  source: ../base\nsite:\n  greeting: Hi\n",
             ),
             ("company/_templates/partials/brand.html", "company"),
             ("company/_static/logo.svg", "company logo"),
@@ -3777,9 +3799,9 @@ mod tests {
     #[test]
     fn builds_with_a_theme_that_builds_on_a_downloaded_one() {
         let url = "https://example.invalid/fancy-1.0.zip";
-        let company_cfg = format!("site:\n  theme:\n    source: {url}\n  greeting: Hi\n");
+        let company_cfg = format!("theme:\n  source: {url}\nsite:\n  greeting: Hi\n");
         let (_tmp, site) = scratch(&[
-            ("little.yml", "site:\n  theme:\n    source: ./company\n"),
+            ("little.yml", "theme:\n  source: ./company\nsite:\n"),
             ("docs/README.md", "# Home\n"),
             ("company/little.yml", &company_cfg),
             ("company/_static/logo.svg", "company logo"),
@@ -3828,11 +3850,10 @@ mod tests {
         assert_eq!(message, expected);
 
         fs::create_dir_all(site.join("docs")).unwrap();
-        let no_theme = "site: { theme: { enabled: false } }\n";
+        let no_theme = "theme: { enabled: false }\n";
         fs::write(site.join("little.yml"), no_theme).unwrap();
         let message = format!("{:#}", build(&site).unwrap_err());
-        let expected =
-            "little can't build a site without a theme (`site.theme.enabled: false`) yet";
+        let expected = "little can't build a site without a theme (`theme.enabled: false`) yet";
         assert_eq!(message, expected);
         assert!(!site.join("dist").exists());
     }
@@ -3842,7 +3863,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\n  source:\n    directory: ./content\n  \
+                "theme:\n  source: ./theme\nsite:\n  source:\n    directory: ./content\n  \
                  destination: ./public\n",
             ),
             ("content/README.md", "# Home\n"),
@@ -3913,7 +3934,7 @@ mod tests {
         let (_tmp, root) = scratch(&[
             (
                 ".site/little.yml",
-                "site:\n  theme:\n    source: ./theme\n  source:\n    directory: ./.github\n",
+                "theme:\n  source: ./theme\nsite:\n  source:\n    directory: ./.github\n",
             ),
             (".site/README.md", "# Site\n"),
             (".site/.github/README.md", "# Home\n"),
@@ -4213,7 +4234,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\n  \
+                "theme:\n  source: ./theme\nsite:\n  \
                  url: https://withlittle.github.io/little\n",
             ),
             ("docs/README.md", "![Logo](assets/logo.svg)\n"),
@@ -4256,7 +4277,7 @@ mod tests {
     /// files with the extension `test`.
     fn reading_tests() -> String {
         format!(
-            "{IN_THEME}  plugins:\n    test:\n      wasm: {}\n      extensions: [test]\n",
+            "{IN_THEME}plugins:\n  test:\n    wasm: {}\n    extensions: [test]\n",
             crate::plugin::tests::test_plugin().display()
         )
     }
@@ -4434,7 +4455,7 @@ mod tests {
         if let Some(warn) = warn {
             plugin["warn"] = warn.into();
         }
-        format!("{config}  plugins:\n    api: {plugin}\n")
+        format!("{config}plugins:\n  api: {plugin}\n")
     }
 
     #[test]
@@ -4572,7 +4593,7 @@ mod tests {
             "destination": { "list": "files.txt" },
         });
         let site_cfg =
-            format!("{IN_THEME}  url: https://example.com/docs\n  plugins:\n    test: {plugin}\n");
+            format!("{IN_THEME}  url: https://example.com/docs\nplugins:\n  test: {plugin}\n");
         let (_tmp, site) = scratch(&[
             ("little.yml", &site_cfg),
             ("docs/README.md", "# Home\n\nHello, world.\n"),
@@ -4657,6 +4678,40 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_gets_its_settings_and_the_plugins_in_use() {
+        let template = "{{ theme.source }}|{{ theme.accent }}|\
+                        {% for name, settings in plugins | items %}\
+                        {{ name }}={{ settings.extensions | join(',') }}\
+                        /{{ settings.wasm }}/{{ settings.enabled }};{% endfor %}";
+        let (_tmp, site) = scratch(&[
+            ("little.yml", IN_THEME),
+            ("docs/README.md", "# Home\n"),
+            ("theme/_templates/default.html", template),
+        ]);
+        let home = site.join("dist/index.html");
+
+        // Each is there for a template, with nothing in it, on a site that
+        // sets neither.
+        let built = build(&site).unwrap();
+        assert_eq!(fs::read_to_string(&home).unwrap(), "./theme||");
+
+        // The theme's settings are the site's, over the theme's own, and a
+        // plugin is there if it's in use, with its settings as it gets them.
+        let wasm = crate::plugin::tests::test_plugin().display().to_string();
+        let site_cfg = format!(
+            "theme:\n  source: ./theme\n  accent: teal\n\
+             plugins:\n  test:\n    wasm: {wasm}\n    extensions: [test, txt]\n  \
+             off:\n    wasm: {wasm}\n    enabled: false\n"
+        );
+        fs::write(site.join("theme/little.yml"), "theme: { accent: red }\n").unwrap();
+        fs::write(site.join("little.yml"), site_cfg).unwrap();
+        // A rebuild renders each page again, as what it's given has changed.
+        rebuild(&site, &built).unwrap();
+        let page = fs::read_to_string(&home).unwrap();
+        assert_eq!(page, "./theme|teal|test=test,txt//;");
+    }
+
+    #[test]
     fn a_hook_that_fails_is_warned_of_or_stops_the_build() {
         let (_tmp, site) = scratch(&[
             ("docs/README.md", "# Home\n\nHello, world.\n"),
@@ -4664,7 +4719,7 @@ mod tests {
         ]);
         let with = |mut plugin: serde_json::Value| {
             plugin["wasm"] = serde_json::json!(crate::plugin::tests::test_plugin());
-            let site_cfg = format!("{IN_THEME}  plugins:\n    test: {plugin}\n");
+            let site_cfg = format!("{IN_THEME}plugins:\n  test: {plugin}\n");
             fs::write(site.join("little.yml"), site_cfg).unwrap();
             build(&site)
         };
@@ -4792,7 +4847,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\npage:\n  author: Site\n  \
+                "theme:\n  source: ./theme\nsite:\npage:\n  author: Site\n  \
                  hero:\n    image: /site.png\n  breadcrumb:\n    enabled: false\n",
             ),
             ("docs/README.md", "# Home\n"),
@@ -5310,7 +5365,7 @@ mod tests {
             "destination": { "list": "files.txt" },
         });
         let site_cfg =
-            format!("{IN_THEME}  url: https://example.com/docs\n  plugins:\n    test: {plugin}\n");
+            format!("{IN_THEME}  url: https://example.com/docs\nplugins:\n  test: {plugin}\n");
         let (_tmp, site) = scratch(&[
             ("little.yml", &site_cfg),
             ("docs/README.md", "# Home\n"),
@@ -5406,7 +5461,7 @@ mod tests {
         assert_eq!(read("api/limits.html"), "Reference /api/reference > Limits");
 
         // They follow a nav set by hand, so a page that isn't in it has none.
-        let site_cfg = "site:\n  theme:\n    source: ./theme\n  navigation:\n    items:\n      \
+        let site_cfg = "theme:\n  source: ./theme\nsite:\n  navigation:\n    items:\n      \
                         - { title: Start, url: / }\n      \
                         - { title: Install, url: /guide/install }\n";
         fs::write(site.join("little.yml"), site_cfg).unwrap();
@@ -5824,7 +5879,7 @@ mod tests {
             "files": { "add": [{ "path": "shared.yaml", "text": "shared: true\n" }] },
         });
         let site_cfg = format!(
-            "{IN_THEME}  url: https://example.com/little\n  plugins:\n    api: {api}\n    \
+            "{IN_THEME}  url: https://example.com/little\nplugins:\n  api: {api}\n  \
              other: {other}\n"
         );
         let (_tmp, site) = scratch(&[
@@ -5930,8 +5985,8 @@ mod tests {
             (
                 "little.yml",
                 &format!(
-                    "site:\n  url: https://example.com/little\n  plugins:\n    test:\n      \
-                     wasm: {}\n      extensions: [test]\n",
+                    "site:\n  url: https://example.com/little\nplugins:\n  test:\n    \
+                     wasm: {}\n    extensions: [test]\n",
                     crate::plugin::tests::test_plugin().display()
                 ),
             ),
@@ -6192,11 +6247,11 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\n  name: My Project\n",
+                "theme:\n  source: ./theme\nsite:\n  name: My Project\n",
             ),
             ("docs/README.md", "# Home\n"),
             ("docs/guide.md", "# Guide\n"),
-            ("theme/little.yml", "site: { theme: { enabled: true } }\n"),
+            ("theme/little.yml", "theme: { enabled: true }\n"),
             (
                 "theme/_templates/home.html",
                 r#"{% extends "default.html" %}{% block title %}{{ site.name }}{% endblock %}"#,
@@ -6371,8 +6426,8 @@ mod tests {
     fn the_builtin_theme_writes_its_footers_links() {
         let site_cfg = |links: &str| {
             format!(
-                "site:\n  url: https://example.com/docs\n  generator:\n    enabled: false\n  \
-                 theme:\n    footer:\n      links:{links}\n"
+                "site:\n  url: https://example.com/docs\n  generator:\n    enabled: false\n\
+                 theme:\n  footer:\n    links:{links}\n"
             )
         };
         let listed = "\n        - { title: Privacy, url: /privacy }\n        \
@@ -6747,7 +6802,7 @@ mod tests {
 
     #[test]
     fn a_nav_in_the_config_replaces_littles() {
-        let site_cfg = "site:\n  theme:\n    source: ./theme\n  navigation:\n    items:\n      \
+        let site_cfg = "theme:\n  source: ./theme\nsite:\n  navigation:\n    items:\n      \
                         - { title: Start, url: /guide/install }\n      \
                         - { title: Home, url: /, icon: house }\n      \
                         - { title: GitHub, url: \"https://github.com/withlittle/little\" }\n";
@@ -6802,7 +6857,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\n  navigation:\n    prune: true\n",
+                "theme:\n  source: ./theme\nsite:\n  navigation:\n    prune: true\n",
             ),
             ("docs/README.md", "# Home\n"),
             ("docs/guide/README.md", "# Guide\n"),
@@ -6846,7 +6901,7 @@ mod tests {
         assert_eq!(read(NOT_FOUND_FILE), top);
 
         // Its links have the path of the site's `url`, a label's too.
-        let site_cfg = "site:\n  theme:\n    source: ./theme\n  navigation:\n    prune: true\n  \
+        let site_cfg = "theme:\n  source: ./theme\nsite:\n  navigation:\n    prune: true\n  \
                         url: https://withlittle.github.io/little\n";
         fs::write(site.join("little.yml"), site_cfg).unwrap();
         build(&site).unwrap();
@@ -6877,7 +6932,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\n  name: Little\n",
+                "theme:\n  source: ./theme\nsite:\n  name: Little\n",
             ),
             ("docs/README.md", "# Home\n"),
             ("docs/guide.md", "# Guide\n"),
@@ -6896,7 +6951,7 @@ mod tests {
 
         // They're beneath the config, like the nav, so a `built` or a
         // `modified` there replaces little's, as it's written.
-        let site_cfg = "site:\n  theme:\n    source: ./theme\n  name: Little\n  \
+        let site_cfg = "theme:\n  source: ./theme\nsite:\n  name: Little\n  \
                         built: 2019-06-01\n  modified: last year\n";
         fs::write(site.join("little.yml"), site_cfg).unwrap();
         build(&site).unwrap();
@@ -7075,7 +7130,7 @@ mod tests {
 
     #[test]
     fn a_url_puts_every_link_under_the_sites_path() {
-        let site_cfg = "site:\n  theme:\n    source: ./theme\n  \
+        let site_cfg = "theme:\n  source: ./theme\nsite:\n  \
                         url: https://withlittle.github.io/little\n";
         let (_tmp, site) = scratch(&[
             ("little.yml", site_cfg),
@@ -7394,7 +7449,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                &format!("{IN_THEME}  plugins:\n    test: {plugin}\n"),
+                &format!("{IN_THEME}plugins:\n  test: {plugin}\n"),
             ),
             ("docs/README.md", "# Home\n"),
             ("theme/_templates/default.html", "{{ page.title }}"),
@@ -7464,7 +7519,7 @@ mod tests {
             "wasm": crate::plugin::tests::test_plugin(),
             "languages": ["test"],
         });
-        let config = format!("{IN_THEME}  plugins:\n    test: {plugin}\n");
+        let config = format!("{IN_THEME}plugins:\n  test: {plugin}\n");
         write(&site, &[("little.yml", &config)]);
         let hooked = rebuild(&site, &built).unwrap();
         assert_eq!(hooked.parsed.len(), 0);
@@ -7589,7 +7644,7 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\n  url: https://example.com/docs\n",
+                "theme:\n  source: ./theme\nsite:\n  url: https://example.com/docs\n",
             ),
             ("docs/README.md", "# Home\n\nWelcome aboard.\n"),
             (
@@ -8140,7 +8195,7 @@ mod tests {
             // says.
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./theme\n  \
+                "theme:\n  source: ./theme\nsite:\n  \
                  versions:\n    - { title: Latest, url: /, root: false }\n",
             ),
             ("docs/README.md", "# Home\n"),
@@ -8164,7 +8219,7 @@ mod tests {
             &[
                 (
                     "little.yml",
-                    "site:\n  theme:\n    source: ./theme\n  \
+                    "theme:\n  source: ./theme\nsite:\n  \
                      search:\n    enabled: true\n    exclude: [/old, /new, /gone/]\n  \
                      versions:\n    - { title: \"2.0\", url: / }\n    \
                      - { title: \"1.4\", url: /1.4, ref: v1.4 }\n",
@@ -8548,11 +8603,11 @@ mod tests {
         use git::tests::{commit_all, git_in};
         let site_cfg = |version: &str| {
             format!(
-                "{IN_THEME}  plugins:\n    api:\n      wasm: api.wasm\n      read: pkg\n      \
-                 files: {{ add: [{{ path: reference/hello.md, read: pkg/hello.md }}] }}\n      \
-                 warn: \"can't read pkg/broken.py\"\n  \
-                 versions:\n    - {{ title: \"2.0\", url: / }}\n    \
-                 - {{ title: \"1.4\", url: /1.4, {version} }}\n"
+                "{IN_THEME}  versions:\n    - {{ title: \"2.0\", url: / }}\n    \
+                 - {{ title: \"1.4\", url: /1.4, {version} }}\n\
+                 plugins:\n  api:\n    wasm: api.wasm\n    read: pkg\n    \
+                 files: {{ add: [{{ path: reference/hello.md, read: pkg/hello.md }}] }}\n    \
+                 warn: \"can't read pkg/broken.py\"\n"
             )
         };
         // At the ref, the site had no plugins, and the plugin's file, which

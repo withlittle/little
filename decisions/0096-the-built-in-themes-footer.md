@@ -1,6 +1,9 @@
 # 0096 — The built-in theme's footer
 
-- Status: accepted
+- Status: accepted; amended by
+  [0097](./0097-theme-and-plugins-beside-site-and-page.md), which has the
+  footer's links at `theme.footer.links`, as `theme` is a group of its
+  own, beside `site`
 - Date: 2026-11-30
 - Amends: [0080](./0080-settings-in-groups-under-site-and-page.md),
   [0082](./0082-the-dates-of-a-site-and-its-pages.md),

@@ -10,12 +10,11 @@ your site uses in `plugins`, with its `.wasm` file, as `wasm`:
 
 ```yaml
 # little.yml
-site:
-  plugins:
-    links:
-      wasm: ./plugins/links.wasm
-    csv:
-      wasm: https://example.com/little-csv-1.0.wasm
+plugins:
+  links:
+    wasm: ./plugins/links.wasm
+  csv:
+    wasm: https://example.com/little-csv-1.0.wasm
 ```
 
 little calls each plugin's [hooks](../reference/plugin-hooks.md) as the
@@ -36,12 +35,11 @@ A plugin's own settings go beside its `wasm`:
 
 ```yaml
 # little.yml
-site:
-  plugins:
-    python:
-      wasm: ./plugins/little_python.wasm
-      read: src
-      style: google
+plugins:
+  python:
+    wasm: ./plugins/little_python.wasm
+    read: src
+    style: google
 ```
 
 little runs plugins in the order `plugins` names them, and gives each what
