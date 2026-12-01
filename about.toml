@@ -18,6 +18,7 @@ accepted = [
   "BlueOak-1.0.0",
   "CC0-1.0",
   "MITNFA",
+  "BSL-1.0",
 ]
 # Those little is released for, so the notices cover the crates of each.
 targets = [
