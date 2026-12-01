@@ -133,7 +133,8 @@ and browse to your computer's IP address.
 ## little config
 
 `little config` prints the site's config, as YAML: little's, the theme's,
-and the site's, merged, as its two groups, `site` and `page`. Its `site` is
+and the site's, merged, as its four groups, `site`, `page`, `theme`, and
+`plugins`. Its `site` is
 what a theme gets as [`site`](template-data.md#site), before
 [plugins](plugin-hooks.md#config) change it, and without what little works
 out as it builds: `site.navigation.items`, `site.built`, `site.modified`,

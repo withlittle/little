@@ -124,10 +124,9 @@ path from the site's `little.yml`:
 
 ```yaml
 # little.yml
-site:
-  plugins:
-    links:
-      wasm: ../links/target/wasm32-wasip2/release/links.wasm
+plugins:
+  links:
+    wasm: ../links/target/wasm32-wasip2/release/links.wasm
 ```
 
 Build the site, or [serve](../reference/commands.md#little-serve) it to

@@ -72,11 +72,11 @@ For an old release that doesn't fit today's settings, a version from a
 
 ```yaml
 # little.yml
+plugins:
+  pydoc:
+    wasm: ./little_pydoc.wasm
+    read: ./src
 site:
-  plugins:
-    pydoc:
-      wasm: ./little_pydoc.wasm
-      read: ./src
   versions:
     - title: "2.0"
       url: /

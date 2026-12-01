@@ -84,11 +84,12 @@ config: func(config: string) -> result<string, string>;
 
 Called once, with the site's config, as
 [`little config`](commands.md#little-config) prints it: an object with
-`site` and `page`. It gives back the config the build goes on with, so it
-can change any setting, like `site.markdown`, or add one for the theme,
-like `site.announcement`. It can't change `site.theme.enabled`,
-`site.theme.source`, `site.plugins`, `site.source`, `site.destination`, or
-`site.serve`, which little reads before plugins start.
+`site`, `page`, `theme`, and `plugins`. It gives back the config the build
+goes on with, so it can change any setting, like `site.markdown`, or add
+one for the theme, like `site.announcement`. It can't change
+`theme.enabled`, `theme.source`, `plugins`, `site.source`,
+`site.destination`, or `site.serve`, which little reads before plugins
+start.
 
 ## theme
 

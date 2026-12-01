@@ -16,9 +16,9 @@ every address starts with:
 # little.yml
 site:
   url: https://example.com/docs
-  plugins:
-    sitemap:
-      wasm: https://github.com/withlittle/little/releases/download/sitemap-v0.1.0/little_sitemap.wasm
+plugins:
+  sitemap:
+    wasm: https://github.com/withlittle/little/releases/download/sitemap-v0.1.0/little_sitemap.wasm
 ```
 
 It has no settings.

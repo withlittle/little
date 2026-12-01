@@ -2,22 +2,33 @@
 //! Each level deep-merges over the previous, so the *last* writer wins.
 //! little's own file is compiled in; the theme's and the site's are optional.
 //!
-//! A `little.yml` holds two groups, and nothing else. `site` holds the
-//! site's settings, which the theme gets as `site`. `page` holds settings
-//! for every page, which each page's frontmatter goes over, as a level goes
-//! over the one beneath it, so a page's cascade is little -> theme -> site
-//! -> the page. The settings below are `site`'s.
+//! A `little.yml` holds four groups, and nothing else, each named for
+//! whose settings it holds, and each of which the theme gets by its name.
+//! `site` holds the site's settings, which are little's to name. `page`
+//! holds settings for every page, which each page's frontmatter goes over,
+//! as a level goes over the one beneath it, so a page's cascade is little ->
+//! theme -> site -> the page. `theme` holds the theme's settings, and
+//! `plugins` each plugin's.
 //!
-//! `theme` chooses the theme level, and holds how the site looks. Its
+//! `theme` chooses the theme level, and holds the theme's own settings. Its
 //! `enabled` is `true` for a theme, or `false` for none, and its `source` is
 //! the path to the theme's folder, or the URL of its archive (see
 //! `download`): without one, the theme is little's built-in one. A theme can
 //! set them too, to build on another theme, whose settings go beneath its
 //! own: a site whose theme builds on another cascades little -> that theme
-//! -> its theme -> site. Its other settings are the look, like `mermaid`,
-//! which holds Mermaid's own config, in Mermaid's own names, like `theme`
-//! and `themeVariables`, which each diagram little draws starts from: little
-//! sets none, so a theme can choose how diagrams look, and a site change it.
+//! -> its theme -> site. Its other settings are the theme's to name, like
+//! its colours, but for `mermaid`, which holds Mermaid's own config, in
+//! Mermaid's own names, like `theme` and `themeVariables`, which each
+//! diagram little draws starts from: little sets none, so a theme can choose
+//! how diagrams look, and a site change it.
+//!
+//! `plugins` names each plugin, with its settings: `wasm`, its `.wasm` file
+//! (see `plugin`), by a path from the `little.yml` that names it, or an
+//! `https://` URL; `read`, the folders it can read, which only the site can
+//! set; `enabled`, which is `false` to turn a theme's plugin off; and the
+//! plugin's own. They cascade plugin by plugin and setting by setting.
+//!
+//! The settings below are `site`'s.
 //!
 //! `language` and `territory` are the language the site is written in,
 //! like `en`, and the country it's written for, like `US`. little reads
@@ -57,12 +68,6 @@
 //! `tables`, that turns it on or off: little turns on GitHub's, and a theme
 //! or a site can change any of them. `math`, also GitHub's, chooses how math
 //! is written, `mermaid` how diagrams are drawn, and `highlight` how code is.
-//!
-//! `plugins` names each plugin, with its settings: `wasm`, its `.wasm` file
-//! (see `plugin`), by a path from the `little.yml` that names it, or an
-//! `https://` URL; `read`, the folders it can read, which only the site can
-//! set; `enabled`, which is `false` to turn a theme's plugin off; and the
-//! plugin's own. They cascade plugin by plugin and setting by setting.
 //!
 //! `versions` lists the versions of the site, in the order its menu lists
 //! them, each with the `title` readers see, the `url` it's published at, one
@@ -123,8 +128,14 @@ pub struct Config {
     /// The merged cascade of `page`, every page's settings: what each page's
     /// frontmatter goes over.
     pub page: Mapping,
+    /// The merged cascade of `theme`, the theme's settings: what the theme
+    /// sees as `theme`.
+    pub theme: Mapping,
+    /// The merged cascade of `plugins`, each plugin's settings, as they're
+    /// written, with those of a plugin that's turned off.
+    pub plugin_settings: Mapping,
     /// The theme the site chose, then each theme it builds on in turn. Empty
-    /// for a site whose `site.theme.enabled` is `false`.
+    /// for a site whose `theme.enabled` is `false`.
     pub themes: Vec<Location>,
     /// The folder of Markdown files, and other files, the site is built
     /// from, from `site.source.directory`.
@@ -156,7 +167,7 @@ pub struct Config {
     /// The extensions to CommonMark each page is written with, from
     /// `site.markdown`.
     pub markdown: Markdown,
-    /// The plugins whose hooks the build calls, from `site.plugins`, in the
+    /// The plugins whose hooks the build calls, from `plugins`, in the
     /// order they're named.
     pub plugins: Vec<Plugin>,
     /// The versions of the site, from `site.versions`, in the order its menu
@@ -248,7 +259,7 @@ fn every_page_under(url: &str) -> Option<&str> {
     url.strip_suffix('*').filter(a_folder)
 }
 
-/// A plugin a site uses, from `site.plugins`.
+/// A plugin a site uses, from `plugins`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plugin {
     /// Its name, like `bob`.
@@ -566,7 +577,7 @@ fn enabled(page: &Mapping, prefix: &str, name: &str) -> Result<bool> {
 /// written, how its diagrams are drawn, and which classes its code is
 /// highlighted with, from the settings under `site.markdown`, each named
 /// for what an author writes, as `src/little.yml` describes them; and how
-/// its diagrams look, from `site.theme.mermaid`.
+/// its diagrams look, from `theme.mermaid`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, expecting = "settings, like `mark: true`")]
 pub struct Markdown {
@@ -582,7 +593,7 @@ pub struct Markdown {
     /// How math is written, if it's found.
     #[serde(deserialize_with = "or_false")]
     pub math: Option<Math>,
-    /// Mermaid's config, from `site.theme.mermaid`, as JSON, as Mermaid
+    /// Mermaid's config, from `theme.mermaid`, as JSON, as Mermaid
     /// reads it, if a Mermaid block is drawn as an `<svg>` as little builds
     /// the page, rather than left as code.
     #[serde(deserialize_with = "svg_or_false")]
@@ -635,7 +646,7 @@ fn or_false<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Opti
     }
 }
 
-/// `svg`, as config for `markdown` to fill in from `site.theme.mermaid`, or
+/// `svg`, as config for `markdown` to fill in from `theme.mermaid`, or
 /// `false`.
 fn svg_or_false<'de, D: Deserializer<'de>>(d: D) -> Result<Option<serde_json::Value>, D::Error> {
     match Value::deserialize(d)? {
@@ -648,7 +659,9 @@ fn svg_or_false<'de, D: Deserializer<'de>>(d: D) -> Result<Option<serde_json::Va
 impl Default for Markdown {
     /// little's own settings, from `src/little.yml`.
     fn default() -> Self {
-        markdown(&builtin_defaults().site).expect("src/little.yml sets each Markdown extension")
+        let defaults = builtin_defaults();
+        markdown(&defaults.site, &defaults.theme)
+            .expect("src/little.yml sets each Markdown extension")
     }
 }
 
@@ -659,9 +672,23 @@ struct Level {
     site: Mapping,
     /// Its `page`: every page's settings, less any left blank.
     page: Mapping,
+    /// Its `theme`: the theme's settings.
+    theme: Mapping,
+    /// Its `plugins`: each plugin's settings.
+    plugins: Mapping,
 }
 
-/// The two groups of `cfg`, the settings of the `little.yml` that errors
+impl Level {
+    /// Put `over`, the level above, over this one, group by group.
+    fn merge(&mut self, over: Level) {
+        merge(&mut self.site, over.site);
+        merge(&mut self.page, over.page);
+        merge(&mut self.theme, over.theme);
+        merge(&mut self.plugins, over.plugins);
+    }
+}
+
+/// The four groups of `cfg`, the settings of the `little.yml` that errors
 /// call `file`. A key beside them is an error, rather than a setting that
 /// does nothing, and so is a group that isn't settings. A group left blank
 /// has none.
@@ -674,10 +701,19 @@ fn level(cfg: Mapping, file: &str) -> Result<Level> {
                 &mut level.page,
                 "every page's settings, like `breadcrumb: { enabled: false }`",
             ),
+            Some("theme") => (
+                &mut level.theme,
+                "the theme's settings, like `source: ./my-theme`",
+            ),
+            Some("plugins") => (
+                &mut level.plugins,
+                "each plugin, with its settings, like `bob: { wasm: ./plugins/bob.wasm }`",
+            ),
             _ => bail!(
-                "{file} sets `{}` beside `site` and `page`, but a {CONFIG_FILE} holds only those \
-                 two: put it under `site`, with the site's settings, or under `page`, with every \
-                 page's",
+                "{file} sets `{}` beside `site`, `page`, `theme`, and `plugins`, but a \
+                 {CONFIG_FILE} holds only those four: put it under `site`, with the site's \
+                 settings, `page`, with every page's, `theme`, with the theme's, or `plugins`, \
+                 with a plugin's",
                 written(&key)
             ),
         };
@@ -699,8 +735,7 @@ fn level(cfg: Mapping, file: &str) -> Result<Level> {
 /// so a release raises it in one place.
 fn builtin_defaults() -> Level {
     let cfg = parse_config(include_str!("little.yml")).expect("src/little.yml holds settings");
-    let mut defaults =
-        level(cfg, "src/little.yml").expect("src/little.yml holds `site` and `page`");
+    let mut defaults = level(cfg, "src/little.yml").expect("src/little.yml holds little's groups");
     let generator = (defaults.site.get_mut("generator"))
         .and_then(Value::as_mapping_mut)
         .expect("src/little.yml holds `site.generator`");
@@ -711,7 +746,7 @@ fn builtin_defaults() -> Level {
 /// The built-in theme's settings, from `theme/little.yml`, compiled in too.
 fn builtin_theme() -> Level {
     let cfg = parse_config(theme::builtin::CONFIG).expect("theme/little.yml holds settings");
-    level(cfg, "theme/little.yml").expect("theme/little.yml holds `site` and `page`")
+    level(cfg, "theme/little.yml").expect("theme/little.yml holds little's groups")
 }
 
 /// Follow the chain of themes from the one the site chooses, then merge the
@@ -721,11 +756,11 @@ pub fn load(site_dir: &Path) -> Result<Config> {
     let site_file = site_dir.join(CONFIG_FILE);
     let site_name = site_file.display().to_string();
     let mut own = read_level(&site_file, &site_name)?;
-    plugin_files(&mut own.site, &site_name, site_dir, true)?;
+    plugin_files(&mut own.plugins, &site_name, site_dir, true)?;
 
     // The site's choice of theme, over little's: its built-in one.
-    let chosen = theme_choice(&own.site, &site_name)?;
-    let littles = theme_choice(&defaults.site, "src/little.yml")?;
+    let chosen = theme_choice(&own.theme, &site_name)?;
+    let littles = theme_choice(&defaults.theme, "src/little.yml")?;
     let enabled = chosen.enabled.or(littles.enabled).unwrap_or(true);
     let mut next = match (enabled, &chosen.source) {
         (false, _) => None,
@@ -761,11 +796,11 @@ pub fn load(site_dir: &Path) -> Result<Config> {
                 seen.push(real);
                 let file = location.describe(CONFIG_FILE);
                 let mut level = read_level(&dir.join(CONFIG_FILE), &file)?;
-                plugin_files(&mut level.site, &file, dir, false)?;
+                plugin_files(&mut level.plugins, &file, dir, false)?;
                 // A theme builds on another only if it says so: on the one
                 // at its `source`, or, with `enabled: true` alone, on
                 // little's built-in one.
-                let builds_on = theme_choice(&level.site, &file)?;
+                let builds_on = theme_choice(&level.theme, &file)?;
                 next = match (builds_on.enabled, builds_on.source) {
                     (Some(false), _) | (None, None) => None,
                     (_, Some(source)) => Some(locate(&source, dir, &file, site_dir)?),
@@ -779,34 +814,47 @@ pub fn load(site_dir: &Path) -> Result<Config> {
     }
 
     // The theme at the end of the chain goes beneath the ones that build on it.
-    let Level { mut site, mut page } = defaults;
+    let mut groups = defaults;
     for level in levels.into_iter().rev() {
-        merge(&mut site, level.site);
-        merge(&mut page, level.page);
+        groups.merge(level);
     }
-    let beneath = site.clone();
-    merge(&mut site, own.site);
-    merge(&mut page, own.page);
-    // `site.theme` says which theme the site is in, as the site chose it,
-    // not which theme that one builds on.
-    if let Some(Value::Mapping(theme)) = site.get_mut("theme") {
-        theme.insert("enabled".into(), enabled.into());
-        match chosen.source {
-            Some(source) => theme.insert("source".into(), source.into()),
-            None => theme.shift_remove("source"),
-        };
-    }
-    settle(site_dir, site, page, beneath, themes)
+    let beneath = groups.site.clone();
+    groups.merge(own);
+    // `theme` says which theme the site is in, as the site chose it, not
+    // which theme that one builds on.
+    groups.theme.insert("enabled".into(), enabled.into());
+    match chosen.source {
+        Some(source) => groups.theme.insert("source".into(), source.into()),
+        None => groups.theme.shift_remove("source"),
+    };
+    settle(site_dir, groups, beneath, themes)
 }
 
 impl Config {
-    /// Both groups, `site` and `page`, as a `little.yml` holds them: what
-    /// `little config` prints, and what a plugin's `config` hook is given.
+    /// The four groups, `site`, `page`, `theme`, and `plugins`, as a
+    /// `little.yml` holds them: what `little config` prints, and what a
+    /// plugin's `config` hook is given.
     pub fn groups(&self) -> Mapping {
         Mapping::from_iter([
             ("site".into(), Value::Mapping(self.site.clone())),
             ("page".into(), Value::Mapping(self.page.clone())),
+            ("theme".into(), Value::Mapping(self.theme.clone())),
+            (
+                "plugins".into(),
+                Value::Mapping(self.plugin_settings.clone()),
+            ),
         ])
+    }
+
+    /// The plugins the site uses, each by its name, with its settings as its
+    /// `setup` gets them: what the theme sees as `plugins`.
+    pub fn plugins_in_use(&self) -> serde_json::Map<String, serde_json::Value> {
+        (self.plugins.iter())
+            .map(|plugin| {
+                let settings = serde_json::from_str(&plugin.settings).unwrap_or_default();
+                (plugin.name.clone(), settings)
+            })
+            .collect()
     }
 
     /// The config of `version`, from a git ref, whose site's folder is at
@@ -855,68 +903,81 @@ impl Config {
         }
         // Each plugin its entry names is one the site uses, so its settings
         // go over the site's, as the site's go over its theme's.
-        if !version.plugins.is_empty() {
-            let plugins = Value::Mapping(version.plugins.clone());
-            merge(&mut site, Mapping::from_iter([("plugins".into(), plugins)]));
-        }
+        let mut plugin_settings = self.plugin_settings.clone();
+        merge(&mut plugin_settings, version.plugins.clone());
         let (source_dir, source_exclude) = source_files(site_dir, &site)?;
         Ok(Config {
             source_dir,
             source_exclude,
-            plugins: plugins(&site, site_dir)?,
+            plugins: plugins(&plugin_settings, site_dir)?,
+            plugin_settings,
             site,
             ..self.clone()
         })
     }
 
-    /// The config of the site at `site_dir`, with `groups`, its `site` and
-    /// `page`, in place of its own, as a plugin's `config` hook gives them
-    /// back. Errors, which follow ``plugin `name`'s `config` hook``, if they
+    /// The config of the site at `site_dir`, with `groups`, the four a
+    /// `little.yml` holds, in place of its own, as a plugin's `config` hook
+    /// gives them back. Errors, which follow ``plugin `name`'s `config` hook``, if they
     /// change one of [`FIXED`], or little can't use them.
     pub fn hooked(&self, site_dir: &Path, groups: Mapping) -> Result<Config> {
         let unusable = |e: anyhow::Error| anyhow!("gives back a config little can't use: {e:#}");
-        let Level { mut site, page } =
-            level(groups, "the config it gives back").map_err(unusable)?;
+        let level = level(groups, "the config it gives back").map_err(unusable)?;
+        // Each group by its name, to look a fixed setting up by its path.
+        let mut theirs = Mapping::from_iter([
+            ("site".into(), Value::Mapping(level.site)),
+            ("theme".into(), Value::Mapping(level.theme)),
+            ("plugins".into(), Value::Mapping(level.plugins)),
+        ]);
+        let ours = self.groups();
         for path in FIXED {
-            let own = at(&self.site, path);
-            if at(&site, path) != own {
+            let own = at(&ours, path);
+            if at(&theirs, path) != own {
                 let fixed: Vec<String> = (FIXED.iter())
-                    .map(|path| format!("`site.{}`", path.join(".")))
+                    .map(|path| format!("`{}`", path.join(".")))
                     .collect();
                 let (last, rest) = fixed.split_last().expect("some settings are fixed");
                 bail!(
-                    "changes `site.{}`, but plugins can't change {}, or {last}",
+                    "changes `{}`, but plugins can't change {}, or {last}",
                     path.join("."),
                     rest.join(", ")
                 );
             }
             // As it was, in its order, which a plugin's JSON may not keep.
-            if let (&[key], Some(own)) = (path, own) {
-                site.insert(key.into(), own.clone());
+            let (key, within) = path.split_last().expect("a path names a setting");
+            let group = match within {
+                [] => Some(&mut theirs),
+                _ => at_mut(&mut theirs, within),
+            };
+            if let (Some(group), Some(own)) = (group, own) {
+                group.insert((*key).into(), own.clone());
             }
         }
-        settle(
-            site_dir,
-            site,
-            page,
-            self.beneath.clone(),
-            self.themes.clone(),
-        )
-        .map_err(unusable)
+        let mut group = |name: &str| match theirs.shift_remove(name) {
+            Some(Value::Mapping(settings)) => settings,
+            _ => Mapping::new(),
+        };
+        let groups = Level {
+            site: group("site"),
+            page: level.page,
+            theme: group("theme"),
+            plugins: group("plugins"),
+        };
+        settle(site_dir, groups, self.beneath.clone(), self.themes.clone()).map_err(unusable)
     }
 }
 
-/// The settings a plugin's `config` hook can't change, each by its path in
-/// `site`, which little reads before plugins start, and `little serve` reads
-/// from the site's own config: the theme and plugins it uses, the folders it
-/// reads and writes, and where it serves.
+/// The settings a plugin's `config` hook can't change, each by its path
+/// from its group, which little reads before plugins start, and
+/// `little serve` reads from the site's own config: the theme and plugins it
+/// uses, the folders it reads and writes, and where it serves.
 pub const FIXED: [&[&str]; 6] = [
     &["theme", "enabled"],
     &["theme", "source"],
     &["plugins"],
-    &["source"],
-    &["destination"],
-    &["serve"],
+    &["site", "source"],
+    &["site", "destination"],
+    &["site", "serve"],
 ];
 
 /// The setting at `path` in `settings`, like `["theme", "source"]`, if it's
@@ -926,16 +987,26 @@ fn at<'a>(settings: &'a Mapping, path: &[&str]) -> Option<&'a Value> {
     (rest.iter()).try_fold(settings.get(*first)?, |value, key| value.get(*key))
 }
 
-/// Check the merged settings of the site at `site_dir`, its `site` and its
-/// `page`, which is in `themes`, over `beneath`, and work out what they
-/// choose.
+/// The group at `path` in `settings`, like `["site"]`, if it's there, to
+/// change.
+fn at_mut<'a>(settings: &'a mut Mapping, path: &[&str]) -> Option<&'a mut Mapping> {
+    (path.iter()).try_fold(settings, |group, key| group.get_mut(*key)?.as_mapping_mut())
+}
+
+/// Check the merged settings of the site at `site_dir`, its four `groups`,
+/// which is in `themes`, over `beneath`, and work out what they choose.
 fn settle(
     site_dir: &Path,
-    site: Mapping,
-    page: Mapping,
+    groups: Level,
     beneath: Mapping,
     themes: Vec<Location>,
 ) -> Result<Config> {
+    let Level {
+        site,
+        page,
+        theme,
+        plugins: plugin_settings,
+    } = groups;
     let (source_dir, source_exclude) = source_files(site_dir, &site)?;
     let destination_dir = destination(site_dir, &site)?;
     let page_settings = PageSettings::read(&page, "page.")?;
@@ -945,16 +1016,18 @@ fn settle(
     let url = site_url(&site)?;
     let repo = repo(&site)?;
     let search = search(&site)?;
-    let markdown = markdown(&site)?;
-    let plugins = plugins(&site, site_dir)?;
+    let markdown = markdown(&site, &theme)?;
+    let plugins = plugins(&plugin_settings, site_dir)?;
     let versions = versions(&site, &plugins)?;
     let redirects = redirects(&site)?;
     let generator = generator(&site)?;
     error_page(&site)?;
-    colors(&site)?;
+    colors(&theme)?;
     Ok(Config {
         site,
         page,
+        theme,
+        plugin_settings,
         themes,
         source_dir,
         source_exclude,
@@ -985,47 +1058,33 @@ fn group<'a>(site: &'a Mapping, name: &str, like: &str) -> Result<&'a Mapping> {
     }
 }
 
-/// What a `little.yml` says of the theme, in its `site.theme`: whether
+/// What a `little.yml` says of the theme, in its `theme`: whether
 /// there's one, and where it is, if it says either.
 struct ThemeChoice {
     enabled: Option<bool>,
     source: Option<String>,
 }
 
-/// What the settings in `site`, from `file`, say of the theme, in
-/// `site.theme`, beside how the site looks.
-fn theme_choice(site: &Mapping, file: &str) -> Result<ThemeChoice> {
-    let settings = match site.get("theme") {
-        None => {
-            return Ok(ThemeChoice {
-                enabled: None,
-                source: None,
-            });
-        }
-        Some(Value::Mapping(settings)) => settings,
-        Some(_) => bail!(
-            "`site.theme` in {file} must be its settings, like `source: ./my-theme`, for the \
-             path to a theme's folder, or the URL of its archive, or `enabled: false`, for no \
-             theme"
-        ),
-    };
+/// What `settings`, the `theme` of `file`, say of the theme, beside the
+/// theme's own settings.
+fn theme_choice(settings: &Mapping, file: &str) -> Result<ThemeChoice> {
     let enabled = match settings.get("enabled") {
         None => None,
         Some(Value::Bool(enabled)) => Some(*enabled),
-        Some(_) => bail!("`site.theme.enabled` in {file} must be `true`, or `false`, for no theme"),
+        Some(_) => bail!("`theme.enabled` in {file} must be `true`, or `false`, for no theme"),
     };
     let source = match settings.get("source") {
         None => None,
         Some(Value::String(source)) => Some(source.clone()),
         Some(_) => bail!(
-            "`site.theme.source` in {file} must be the path to a theme's folder, or the URL of \
+            "`theme.source` in {file} must be the path to a theme's folder, or the URL of \
              a theme's archive"
         ),
     };
     Ok(ThemeChoice { enabled, source })
 }
 
-/// The theme at `source`, a `site.theme.source`: the path to its folder, or
+/// The theme at `source`, a `theme.source`: the path to its folder, or
 /// the URL of its archive. `file` names the file that sets it, and `dir` is
 /// its folder: a path is relative to that, as a theme can't know where the
 /// sites that use it are. A theme downloaded from a URL is kept in the site
@@ -1033,7 +1092,7 @@ fn theme_choice(site: &Mapping, file: &str) -> Result<ThemeChoice> {
 fn locate(source: &str, dir: &Path, file: &str, site_dir: &Path) -> Result<Location> {
     if source.starts_with("https://") {
         let dir = download::theme(site_dir, source)
-            .map_err(|e| anyhow!("{file} sets `site.theme.source` to `{source}`, but {e:#}"))?;
+            .map_err(|e| anyhow!("{file} sets `theme.source` to `{source}`, but {e:#}"))?;
         return Ok(Location::Downloaded {
             url: source.to_string(),
             dir,
@@ -1041,14 +1100,14 @@ fn locate(source: &str, dir: &Path, file: &str, site_dir: &Path) -> Result<Locat
     }
     if source.starts_with("http://") {
         bail!(
-            "{file} sets `site.theme.source` to `{source}`, but little only downloads themes \
+            "{file} sets `theme.source` to `{source}`, but little only downloads themes \
              over HTTPS"
         );
     }
     let folder = resolve(dir, source);
     if !folder.is_dir() {
         bail!(
-            "{file} sets `site.theme.source` to `{source}`, but there's no folder at {}",
+            "{file} sets `theme.source` to `{source}`, but there's no folder at {}",
             folder.display()
         );
     }
@@ -1280,13 +1339,13 @@ fn written(value: &Value) -> String {
 /// `false`, how its math is written, how its diagrams are drawn, and the
 /// classes its code is highlighted with, from the settings under
 /// `site.markdown`. little's own config sets every one, so any other is a
-/// typo. Diagrams drawn as SVG look as `site.theme.mermaid` says.
-fn markdown(site: &Mapping) -> Result<Markdown> {
+/// typo. Diagrams drawn as SVG look as `mermaid`, in `theme`, says.
+fn markdown(site: &Mapping, theme: &Mapping) -> Result<Markdown> {
     let settings = site.get("markdown").cloned().unwrap_or_default();
     let mut markdown: Markdown =
         serde_path_to_error::deserialize(settings).context("reading `site.markdown`")?;
     if markdown.mermaid.is_some() {
-        markdown.mermaid = Some(mermaid(site)?);
+        markdown.mermaid = Some(mermaid(theme)?);
     }
     // comrak reads `^[…]` only with footnotes, so it'd be left as text.
     if markdown.inline_footnotes && !markdown.footnotes {
@@ -1303,17 +1362,17 @@ fn markdown(site: &Mapping) -> Result<Markdown> {
 }
 
 /// Mermaid's config, which each diagram starts from, from the settings under
-/// `site.theme.mermaid`, as they're written, in Mermaid's own names. Mermaid
+/// `theme.mermaid`, as they're written, in Mermaid's own names. Mermaid
 /// ignores a setting it doesn't have, as in a diagram's own config, so
 /// little checks only for the mistakes that change every diagram without a
 /// word: a theme Mermaid doesn't have, which it swaps for its default, and
 /// an empty setting, as a colour like #6f42c1 is without quotes.
-fn mermaid(site: &Mapping) -> Result<serde_json::Value> {
-    let settings = match site.get("theme").and_then(|theme| theme.get("mermaid")) {
+fn mermaid(theme: &Mapping) -> Result<serde_json::Value> {
+    let settings = match theme.get("mermaid") {
         None => return Ok(serde_json::json!({})),
         Some(Value::Mapping(settings)) => settings,
         Some(_) => {
-            bail!("`site.theme.mermaid` must be Mermaid's settings, like `theme: forest`")
+            bail!("`theme.mermaid` must be Mermaid's settings, like `theme: forest`")
         }
     };
     let themes = merman::supported_themes();
@@ -1321,21 +1380,21 @@ fn mermaid(site: &Mapping) -> Result<serde_json::Value> {
         && !theme.as_str().is_some_and(|theme| themes.contains(&theme))
     {
         bail!(
-            "`site.theme.mermaid.theme` must be one of Mermaid's themes: {}",
+            "`theme.mermaid.theme` must be one of Mermaid's themes: {}",
             themes.join(", ")
         );
     }
-    none_empty(settings, "site.theme.mermaid")?;
-    serde_json::to_value(settings).context("reading `site.theme.mermaid`")
+    none_empty(settings, "theme.mermaid")?;
+    serde_json::to_value(settings).context("reading `theme.mermaid`")
 }
 
 /// Check the colours a site's theme is to have, in the settings under
-/// `site.theme.colors`. They're the theme's to read, so little checks only
+/// `theme.colors`. They're the theme's to read, so little checks only
 /// for the one YAML leaves empty, as a colour like #6f42c1 is without
 /// quotes, which a theme couldn't tell from a colour that isn't set.
-fn colors(site: &Mapping) -> Result<()> {
-    match site.get("theme").and_then(|theme| theme.get("colors")) {
-        Some(Value::Mapping(settings)) => none_empty(settings, "site.theme.colors"),
+fn colors(theme: &Mapping) -> Result<()> {
+    match theme.get("colors") {
+        Some(Value::Mapping(settings)) => none_empty(settings, "theme.colors"),
         _ => Ok(()),
     }
 }
@@ -1354,7 +1413,7 @@ fn none_empty(settings: &Mapping, path: &str) -> Result<()> {
 
 /// The first setting in `settings`, or in the settings within them, that's
 /// empty, named from `path`, like
-/// `site.theme.mermaid.themeVariables.primaryColor`.
+/// `theme.mermaid.themeVariables.primaryColor`.
 fn empty_setting(settings: &Mapping, path: &str) -> Option<String> {
     settings.iter().find_map(|(key, value)| {
         let key = serde_yaml::to_string(key).unwrap_or_default();
@@ -1367,27 +1426,17 @@ fn empty_setting(settings: &Mapping, path: &str) -> Option<String> {
     })
 }
 
-/// Check each plugin the settings in `site`, from `file`, in `dir`, name,
-/// each with its own settings, and lead its `wasm`, if it's a path, from
+/// Check each plugin in `plugins`, the `plugins` of `file`, in `dir`, each
+/// with its own settings, and lead its `wasm`, if it's a path, from
 /// `dir`, so each path leads from the `little.yml` that wrote it, once the
 /// levels merge, setting by setting. Only the site's config, `is_site`, can
 /// set `read`.
-fn plugin_files(site: &mut Mapping, file: &str, dir: &Path, is_site: bool) -> Result<()> {
+fn plugin_files(plugins: &mut Mapping, file: &str, dir: &Path, is_site: bool) -> Result<()> {
     let must_name = || {
         anyhow!(
-            "`site.plugins` in {file} must name each plugin, with its settings, like \
+            "`plugins` in {file} must name each plugin, with its settings, like \
              `bob: {{ wasm: ./plugins/bob.wasm }}`"
         )
-    };
-    let plugins = match site.get_mut("plugins") {
-        None => return Ok(()),
-        Some(Value::Mapping(plugins)) => plugins,
-        // `plugins:` with nothing after it.
-        Some(Value::Null) => {
-            site.shift_remove("plugins");
-            return Ok(());
-        }
-        Some(_) => return Err(must_name()),
     };
     for (name, plugin) in plugins.iter_mut() {
         let name = name.as_str().ok_or_else(must_name)?;
@@ -1422,12 +1471,9 @@ fn plugin_files(site: &mut Mapping, file: &str, dir: &Path, is_site: bool) -> Re
     Ok(())
 }
 
-/// The plugins the merged settings in `site` name, but those turned off,
+/// The plugins the merged settings in `plugins` name, but those turned off,
 /// with `enabled: false`.
-fn plugins(site: &Mapping, site_dir: &Path) -> Result<Vec<Plugin>> {
-    let Some(Value::Mapping(plugins)) = site.get("plugins") else {
-        return Ok(Vec::new());
-    };
+fn plugins(plugins: &Mapping, site_dir: &Path) -> Result<Vec<Plugin>> {
     let mut on = Vec::new();
     for (name, settings) in plugins {
         let name = name.as_str().expect("each plugin has a name").to_string();
@@ -1993,10 +2039,21 @@ mod tests {
     }
 
     /// A little.yml whose `site` holds `settings`, which are written from
-    /// their first column, for a table of them.
+    /// their first column, for a table of them, but for their `theme` and
+    /// `plugins`, which go beside it.
     fn under_site(settings: &str) -> String {
-        let lines = settings.lines().map(|line| format!("  {line}\n"));
-        format!("site:\n{}", lines.collect::<String>())
+        let (mut site, mut beside) = (String::from("site:\n"), String::new());
+        let mut plugins = false;
+        for line in settings.lines() {
+            if !line.starts_with(' ') {
+                plugins = line.starts_with("plugins:") || line.starts_with("theme:");
+            }
+            match plugins {
+                true => beside += &format!("{line}\n"),
+                false => site += &format!("  {line}\n"),
+            }
+        }
+        site + &beside
     }
 
     /// Put `files`, each a (path, contents) pair, where the theme at `url` is
@@ -2013,22 +2070,21 @@ mod tests {
 
     /// little's defaults, with the built-in theme's settings over them.
     fn with_builtin_theme() -> Level {
-        let Level { mut site, mut page } = builtin_defaults();
-        let theme = builtin_theme();
-        merge(&mut site, theme.site);
-        merge(&mut page, theme.page);
-        Level { site, page }
+        let mut groups = builtin_defaults();
+        groups.merge(builtin_theme());
+        groups
     }
 
     #[test]
-    fn a_little_yml_holds_only_site_and_page() {
+    fn a_little_yml_holds_only_its_four_groups() {
         let (_tmp, site) = scratch(&[("theme/_templates/default.html", "")]);
         let file = site.join(CONFIG_FILE).display().to_string();
         let beside = |key: &str, file: &str| {
             format!(
-                "{file} sets `{key}` beside `site` and `page`, but a little.yml holds only \
-                 those two: put it under `site`, with the site's settings, or under `page`, \
-                 with every page's"
+                "{file} sets `{key}` beside `site`, `page`, `theme`, and `plugins`, but a \
+                 little.yml holds only those four: put it under `site`, with the site's \
+                 settings, `page`, with every page's, `theme`, with the theme's, or `plugins`, \
+                 with a plugin's"
             )
         };
 
@@ -2054,10 +2110,23 @@ mod tests {
                  `breadcrumb: {{ enabled: false }}`"
             )
         );
+        assert_eq!(
+            error(&site, "theme: ./theme\n"),
+            format!("`theme` in {file} must hold the theme's settings, like `source: ./my-theme`")
+        );
+        assert_eq!(
+            error(&site, "plugins: [./bob.wasm]\n"),
+            format!(
+                "`plugins` in {file} must hold each plugin, with its settings, like \
+                 `bob: {{ wasm: ./plugins/bob.wasm }}`"
+            )
+        );
         let builtin = with_builtin_theme();
         for site_cfg in [
             "site:\n",
             "page:\n",
+            "theme:\n",
+            "plugins:\n",
             "site:\npage:\n",
             "site: {}\npage: {}\n",
         ] {
@@ -2065,6 +2134,8 @@ mod tests {
             let cfg = load(&site).unwrap();
             assert_eq!(cfg.site, builtin.site, "{site_cfg}");
             assert_eq!(cfg.page, builtin.page, "{site_cfg}");
+            assert_eq!(cfg.theme, builtin.theme, "{site_cfg}");
+            assert!(cfg.plugin_settings.is_empty(), "{site_cfg}");
         }
 
         // A theme's little.yml is checked the same way, and named as its.
@@ -2117,51 +2188,48 @@ mod tests {
     #[test]
     fn a_site_gets_the_builtin_theme_unless_it_chooses_another() {
         let (_tmp, site) = scratch(&[
-            (
-                "theme/little.yml",
-                "site: { theme: { fonts: { body: mono } } }\n",
-            ),
+            ("theme/little.yml", "theme: { fonts: { body: mono } }\n"),
             (
                 "path/to/my/theme/little.yml",
-                "site:\n  name: Mine\n  theme:\n    fonts:\n      body: serif\n",
+                "site:\n  name: Mine\ntheme:\n  fonts:\n    body: serif\n",
             ),
         ]);
         let load_with = |site_cfg: &str| {
             std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
             load(&site).unwrap()
         };
-        let font = "theme.fonts.body";
+        let font = "fonts.body";
 
         // Without a `theme`, or with one that's `enabled`, and has no
         // `source`, the built-in theme, even for a site with a `theme/`
         // folder.
         assert_eq!(load(&site).unwrap().themes, [Location::BuiltIn]);
-        for site_cfg in [
-            "site: { name: My Docs }\n",
-            "site: { theme: { enabled: true } }\n",
-        ] {
+        for site_cfg in ["site: { name: My Docs }\n", "theme: { enabled: true }\n"] {
             let cfg = load_with(site_cfg);
             assert_eq!(cfg.themes, [Location::BuiltIn], "with {site_cfg:?}");
-            assert_eq!(get(&cfg.site, font), get(&with_builtin_theme().site, font));
+            assert_eq!(
+                get(&cfg.theme, font),
+                get(&with_builtin_theme().theme, font)
+            );
         }
 
         // With `enabled: false`, no theme, so no theme's settings either,
         // whatever its `source`.
         for theme in ["{ enabled: false }", "{ enabled: false, source: ./theme }"] {
-            let cfg = load_with(&format!("site: {{ theme: {theme} }}\n"));
+            let cfg = load_with(&format!("theme: {theme}\n"));
             assert!(cfg.themes.is_empty(), "{theme}");
-            assert_eq!(get(&cfg.site, font), None);
-            assert_eq!(value(&cfg.site, "theme.enabled"), Some(&false.into()));
+            assert_eq!(get(&cfg.theme, font), None);
+            assert_eq!(value(&cfg.theme, "enabled"), Some(&false.into()));
         }
 
         // A `source` chooses the theme in that folder.
-        let cfg = load_with("site:\n  theme:\n    source: ./path/to/my/theme\n  name: My Docs\n");
+        let cfg = load_with("theme:\n  source: ./path/to/my/theme\nsite:\n  name: My Docs\n");
         let chosen = Location::Folder(site.join("path/to/my/theme"));
         assert_eq!(cfg.themes, [chosen]);
-        assert_eq!(get(&cfg.site, font), Some("serif")); // the chosen theme's
+        assert_eq!(get(&cfg.theme, font), Some("serif")); // the chosen theme's
         assert_eq!(get(&cfg.site, "name"), Some("My Docs")); // the site still wins
-        assert_eq!(get(&cfg.site, "theme.source"), Some("./path/to/my/theme"));
-        assert_eq!(value(&cfg.site, "theme.enabled"), Some(&true.into()));
+        assert_eq!(get(&cfg.theme, "source"), Some("./path/to/my/theme"));
+        assert_eq!(value(&cfg.theme, "enabled"), Some(&true.into()));
     }
 
     #[test]
@@ -2169,15 +2237,12 @@ mod tests {
         let (_tmp, root) = scratch(&[
             ("site/themes/mine/_templates/default.html", ""),
             ("shared/theme/_templates/default.html", ""),
-            (
-                "shared/company/little.yml",
-                "site: { theme: { source: ../theme } }\n",
-            ),
+            ("shared/company/little.yml", "theme: { source: ../theme }\n"),
         ]);
         let site = root.join("site");
         // Unquoted, as people usually write them.
         let chosen = |theme: &str| {
-            let site_cfg = format!("site:\n  theme:\n    source: {theme}\n");
+            let site_cfg = format!("theme:\n  source: {theme}\nsite:\n");
             std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
             let themes = load(&site).unwrap().themes;
             themes
@@ -2206,18 +2271,18 @@ mod tests {
         let (_tmp, site) = scratch(&[
             (
                 "little.yml",
-                "site:\n  theme:\n    source: ./company\n  name: My Docs\n",
+                "theme:\n  source: ./company\nsite:\n  name: My Docs\n",
             ),
             (
                 "company/little.yml",
-                "site:\n  theme:\n    source: ../fancy\n    fonts:\n      body: Inter\n  \
+                "theme:\n  source: ../fancy\n  fonts:\n    body: Inter\nsite:\n  \
                  footer:\n    note: Company\npage:\n  author: Company\n",
             ),
             (
                 "fancy/little.yml",
-                "site:\n  name: Fancy\n  language: en\n  theme:\n    fonts:\n      body: serif\n  \
+                "site:\n  name: Fancy\n  language: en\n  \
                  footer:\n    note: Fancy\n    links: true\npage:\n  author: Fancy\n  \
-                 layout: wide\n",
+                 layout: wide\ntheme:\n  fonts:\n    body: serif\n",
             ),
         ]);
         let company = site.join("company");
@@ -2244,7 +2309,6 @@ mod tests {
                territory: US\n  \
                source:\n    directory: ./docs\n    exclude: []\n  \
                destination: ./dist\n  \
-               theme:\n    enabled: true\n    fonts:\n      body: Inter\n    source: ./company\n  \
                navigation:\n    prune: false\n  \
                serve:\n    host: 127.0.0.1\n    port: 8080\n  \
                repository:\n    branch: main\n  \
@@ -2263,54 +2327,54 @@ mod tests {
                repository:\n    view:\n      enabled: true\n    edit:\n      enabled: true\n  \
                source:\n    enabled: true\n  \
                author: Company\n  \
-               layout: wide\n"
+               layout: wide\n\
+             theme:\n  enabled: true\n  fonts:\n    body: Inter\n  source: ./company\n\
+             plugins: {{}}\n"
             )
         );
 
         // A theme can build on little's built-in theme, too.
-        let company_cfg = "site: { theme: { enabled: true, fonts: { body: Inter } } }\n";
+        let company_cfg = "theme: { enabled: true, fonts: { body: Inter } }\n";
         std::fs::write(company.join(CONFIG_FILE), company_cfg).unwrap();
         let cfg = load(&site).unwrap();
         assert_eq!(cfg.themes, [Location::Folder(company), Location::BuiltIn]);
-        assert_eq!(get(&cfg.site, "theme.fonts.body"), Some("Inter"));
+        assert_eq!(get(&cfg.theme, "fonts.body"), Some("Inter"));
         assert_eq!(
-            get(&cfg.site, "theme.radius"),
-            get(&with_builtin_theme().site, "theme.radius")
+            get(&cfg.theme, "radius"),
+            get(&with_builtin_theme().theme, "radius")
         );
-        assert!(get(&cfg.site, "theme.radius").is_some());
-        assert_eq!(get(&cfg.site, "theme.source"), Some("./company"));
+        assert!(get(&cfg.theme, "radius").is_some());
+        assert_eq!(get(&cfg.theme, "source"), Some("./company"));
     }
 
     #[test]
     fn a_theme_can_be_downloaded_from_a_url() {
         let url = "https://example.invalid/fancy-1.0.zip";
-        let site_cfg = format!("site:\n  theme:\n    source: {url}\n  name: My Docs\n");
+        let site_cfg = format!("theme:\n  source: {url}\nsite:\n  name: My Docs\n");
         let (_tmp, site) = scratch(&[(CONFIG_FILE, &site_cfg)]);
-        let fancy_cfg =
-            "site:\n  name: Fancy\n  language: en\n  theme:\n    fonts:\n      body: serif\n";
+        let fancy_cfg = "site:\n  name: Fancy\n  language: en\ntheme:\n  fonts:\n    body: serif\n";
         let fancy = downloaded(&site, url, &[(CONFIG_FILE, fancy_cfg)]);
-        let font = "theme.fonts.body";
+        let font = "fonts.body";
 
         // It cascades like any other theme.
         let cfg = load(&site).unwrap();
         assert_eq!(cfg.themes, std::slice::from_ref(&fancy));
-        assert_eq!(get(&cfg.site, font), Some("serif")); // the theme's
+        assert_eq!(get(&cfg.theme, font), Some("serif")); // the theme's
         assert_eq!(get(&cfg.site, "name"), Some("My Docs")); // the site still wins
-        assert_eq!(get(&cfg.site, "theme.source"), Some(url));
+        assert_eq!(get(&cfg.theme, "source"), Some(url));
 
         // A company's theme can build on it, changing only what it needs to.
-        let company_cfg =
-            format!("site:\n  theme:\n    source: {url}\n    fonts:\n      body: Inter\n");
+        let company_cfg = format!("theme:\n  source: {url}\n  fonts:\n    body: Inter\n");
         std::fs::create_dir_all(site.join("company")).unwrap();
         std::fs::write(site.join("company").join(CONFIG_FILE), company_cfg).unwrap();
-        let in_company = "site:\n  theme:\n    source: ./company\n";
+        let in_company = "theme:\n  source: ./company\nsite:\n";
         std::fs::write(site.join(CONFIG_FILE), in_company).unwrap();
         let company = Location::Folder(site.join("company"));
         let cfg = load(&site).unwrap();
         assert_eq!(cfg.themes, [company.clone(), fancy.clone()]);
-        assert_eq!(get(&cfg.site, font), Some("Inter")); // the company's
+        assert_eq!(get(&cfg.theme, font), Some("Inter")); // the company's
         assert_eq!(get(&cfg.site, "name"), Some("Fancy")); // the downloaded theme's
-        assert_eq!(get(&cfg.site, "theme.source"), Some("./company"));
+        assert_eq!(get(&cfg.theme, "source"), Some("./company"));
 
         // And it can build on another theme: in its own folder, relative to
         // that, or downloaded too, or little's built-in theme.
@@ -2325,14 +2389,14 @@ mod tests {
             (from_plain.as_str(), plain),
             ("enabled: true", Location::BuiltIn),
         ] {
-            let fancy_cfg = format!("site:\n  theme:\n    {theme}\n");
+            let fancy_cfg = format!("theme:\n  {theme}\n");
             std::fs::write(fancy_dir.join(CONFIG_FILE), fancy_cfg).unwrap();
             let themes = load(&site).unwrap().themes;
             assert_eq!(themes, [company.clone(), fancy.clone(), beneath]);
         }
         // With neither, or with `enabled: false`, it builds on none.
         for theme in ["fonts: { body: serif }", "enabled: false"] {
-            let fancy_cfg = format!("site:\n  theme:\n    {theme}\n");
+            let fancy_cfg = format!("theme:\n  {theme}\n");
             std::fs::write(fancy_dir.join(CONFIG_FILE), fancy_cfg).unwrap();
             let themes = load(&site).unwrap().themes;
             assert_eq!(themes, [company.clone(), fancy.clone()], "{theme}");
@@ -2341,7 +2405,7 @@ mod tests {
 
     #[test]
     fn themes_cannot_build_on_each_other_in_a_loop() {
-        let theme = |source: &str| format!("site:\n  theme:\n    source: {source}\n");
+        let theme = |source: &str| format!("theme:\n  source: {source}\nsite:\n");
         let (_tmp, site) = scratch(&[
             ("a/little.yml", &theme("../b")),
             ("b/little.yml", &theme("../a")),
@@ -2380,18 +2444,14 @@ mod tests {
     fn bad_theme_choices_explain_themselves() {
         let (_tmp, site) = scratch(&[("theme/_templates/default.html", "")]);
         let file = site.join(CONFIG_FILE).display().to_string();
-        let source = |source: &str| format!("site:\n  theme:\n    source: {source}\n");
+        let source = |source: &str| format!("theme:\n  source: {source}\nsite:\n");
         let must_be = |file: &str| {
-            format!(
-                "`site.theme` in {file} must be its settings, like `source: ./my-theme`, for \
-                 the path to a theme's folder, or the URL of its archive, or `enabled: false`, \
-                 for no theme"
-            )
+            format!("`theme` in {file} must hold the theme's settings, like `source: ./my-theme`")
         };
 
         let message = error(&site, &source("./missing"));
         let expected = format!(
-            "{file} sets `site.theme.source` to `./missing`, but there's no folder at {}",
+            "{file} sets `theme.source` to `./missing`, but there's no folder at {}",
             site.join("missing").display()
         );
         assert_eq!(message, expected);
@@ -2403,22 +2463,22 @@ mod tests {
         }
 
         // A value where its settings go, like a path, `true`, or `false`,
-        // isn't a theme, nor is nothing.
-        for theme in ["", " ./theme", " true", " false", " [a, b]", " 1"] {
-            let message = error(&site, &format!("site:\n  theme:{theme}\n"));
+        // isn't a theme.
+        for theme in [" ./theme", " true", " false", " [a, b]", " 1"] {
+            let message = error(&site, &format!("theme:{theme}\n"));
             assert_eq!(message, must_be(&file), "theme:{theme}");
         }
         // `enabled` is `true` or `false`, and `source` is text.
         for enabled in ["", " yes", " \"true\"", " 1", " ./theme"] {
-            let message = error(&site, &format!("site:\n  theme:\n    enabled:{enabled}\n"));
+            let message = error(&site, &format!("theme:\n  enabled:{enabled}\n"));
             let expected =
-                format!("`site.theme.enabled` in {file} must be `true`, or `false`, for no theme");
+                format!("`theme.enabled` in {file} must be `true`, or `false`, for no theme");
             assert_eq!(message, expected, "enabled:{enabled}");
         }
         for theme in ["", " true", " [a, b]", " 1"] {
-            let message = error(&site, &format!("site:\n  theme:\n    source:{theme}\n"));
+            let message = error(&site, &format!("theme:\n  source:{theme}\n"));
             let expected = format!(
-                "`site.theme.source` in {file} must be the path to a theme's folder, or the \
+                "`theme.source` in {file} must be the path to a theme's folder, or the \
                  URL of a theme's archive"
             );
             assert_eq!(message, expected, "source:{theme}");
@@ -2428,7 +2488,7 @@ mod tests {
         let url = "http://example.invalid/theme.zip";
         let message = error(&site, &source(url));
         let expected = format!(
-            "{file} sets `site.theme.source` to `{url}`, but little only downloads themes over \
+            "{file} sets `theme.source` to `{url}`, but little only downloads themes over \
              HTTPS"
         );
         assert_eq!(message, expected);
@@ -2436,14 +2496,13 @@ mod tests {
         // one fails at once, without the network.
         let url = "https://127.0.0.1:1/theme.zip";
         let message = error(&site, &source(url));
-        let expected = format!(
-            "{file} sets `site.theme.source` to `{url}`, but little couldn't download it: "
-        );
+        let expected =
+            format!("{file} sets `theme.source` to `{url}`, but little couldn't download it: ");
         assert!(message.starts_with(&expected), "{message}");
 
         // A theme's own `theme` is checked the same way, and named as its.
         let theme_file = site.join("theme").join(CONFIG_FILE);
-        std::fs::write(&theme_file, "site: { theme: [a, b] }\n").unwrap();
+        std::fs::write(&theme_file, "theme: [a, b]\n").unwrap();
         let message = error(&site, &source("./theme"));
         assert_eq!(message, must_be(&theme_file.display().to_string()));
 
@@ -2451,7 +2510,7 @@ mod tests {
         // named by its URL.
         let url = "https://example.invalid/fancy-1.0.zip";
         let fancy_file = format!("{CONFIG_FILE} in the theme from {url}");
-        let fancy_cfg = "site: { theme: [a, b] }\n";
+        let fancy_cfg = "theme: [a, b]\n";
         let fancy = downloaded(&site, url, &[(CONFIG_FILE, fancy_cfg)]);
         let message = error(&site, &source(url));
         assert_eq!(message, must_be(&fancy_file));
@@ -2471,7 +2530,7 @@ mod tests {
         // `site_cfg` goes under the site's `site`.
         let folders = |theme_cfg: &str, site_cfg: &str| {
             std::fs::write(site.join("themes/mine").join(CONFIG_FILE), theme_cfg).unwrap();
-            let site_cfg = format!("site:\n  theme:\n    source: ./themes/mine\n{site_cfg}");
+            let site_cfg = format!("theme:\n  source: ./themes/mine\nsite:\n{site_cfg}");
             std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
             let cfg = load(&site).unwrap();
             (cfg.source_dir, cfg.destination_dir)
@@ -2759,7 +2818,7 @@ mod tests {
             std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
             load(&site).unwrap().nav_prune
         };
-        let in_big = "site:\n  theme:\n    source: ./big\n";
+        let in_big = "theme:\n  source: ./big\nsite:\n";
 
         // little gives each page the whole nav, as does the built-in theme.
         // A theme can prune it, and a site has the last word.
@@ -2817,15 +2876,12 @@ mod tests {
             enabled,
             exclude: exclude.iter().map(|url| url.to_string()).collect(),
         };
-        let in_drafty = "site:\n  theme:\n    source: ./drafty\n";
+        let in_drafty = "theme:\n  source: ./drafty\nsite:\n";
 
         // little leaves search off, the built-in theme, with its search box,
         // turns it on, and a site has the last word.
         assert_eq!(search(IN_THEME), is(false, &[]));
-        assert_eq!(
-            search("site: { theme: { enabled: false } }\n"),
-            is(false, &[])
-        );
+        assert_eq!(search("theme: { enabled: false }\n"), is(false, &[]));
         assert_eq!(search(""), is(true, &[]));
         assert_eq!(
             search("site: { search: { enabled: false } }\n"),
@@ -3431,8 +3487,8 @@ mod tests {
 
     #[test]
     fn mermaid_cascades() {
-        let theme_cfg = "site:\n  theme:\n    mermaid:\n      theme: base\n      \
-                         themeVariables:\n        primaryColor: \"#6f42c1\"\n        \
+        let theme_cfg = "theme:\n  mermaid:\n    theme: base\n    \
+                         themeVariables:\n      primaryColor: \"#6f42c1\"\n      \
                          lineColor: \"#333333\"\n";
         let (_tmp, site) = scratch(&[("theme/little.yml", theme_cfg)]);
         let mermaid = |site_cfg: &str| {
@@ -3450,20 +3506,19 @@ mod tests {
             "themeVariables": { "primaryColor": "#6f42c1", "lineColor": "#333333" },
         });
         assert_eq!(mermaid(IN_THEME), theme);
-        let site_cfg = format!(
-            "{IN_THEME}    mermaid:\n      themeVariables:\n        primaryColor: \"#0969da\"\n"
-        );
+        let site_cfg = "theme:\n  source: ./theme\n  mermaid:\n    themeVariables:\n      \
+                        primaryColor: \"#0969da\"\n";
         let expected = json!({
             "theme": "base",
             "themeVariables": { "primaryColor": "#0969da", "lineColor": "#333333" },
         });
-        assert_eq!(mermaid(&site_cfg), expected);
+        assert_eq!(mermaid(site_cfg), expected);
 
         // Every setting is passed on as it's written, in Mermaid's names, for
         // Mermaid to read, or, like a typo, ignore.
-        let site_cfg = "site:\n  theme:\n    mermaid:\n      look: handDrawn\n      \
-                        fontFamily: Georgia, serif\n      gantt:\n        useWidth: 1000\n      \
-                        themeVariable:\n        primaryColor: \"#0969da\"\n";
+        let site_cfg = "theme:\n  mermaid:\n    look: handDrawn\n    \
+                        fontFamily: Georgia, serif\n    gantt:\n      useWidth: 1000\n    \
+                        themeVariable:\n      primaryColor: \"#0969da\"\n";
         let expected = json!({
             "look": "handDrawn",
             "fontFamily": "Georgia, serif",
@@ -3474,23 +3529,23 @@ mod tests {
 
         // Diagrams left as code, for a theme's script, aren't drawn, so their
         // look isn't read, but the theme still has it.
-        let site_cfg =
-            format!("{IN_THEME}    mermaid:\n      theme: drak\n  markdown:\n    mermaid: false\n");
+        let site_cfg = "theme:\n  source: ./theme\n  mermaid:\n    theme: drak\n\
+                        site:\n  markdown:\n    mermaid: false\n";
         std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
         let config = load(&site).unwrap();
         assert_eq!(config.markdown.mermaid, None);
-        assert_eq!(get(&config.site, "theme.mermaid.theme"), Some("drak"));
+        assert_eq!(get(&config.theme, "mermaid.theme"), Some("drak"));
     }
 
     #[test]
     fn bad_mermaid_explains_itself() {
         let (_tmp, site) = scratch(&[]);
-        let mermaid = |settings: &str| format!("site:\n  theme:\n    mermaid:{settings}\n");
+        let mermaid = |settings: &str| format!("theme:\n  mermaid:{settings}\n");
         for value in [" forest", "", " [theme]"] {
             let message = error(&site, &mermaid(value));
             assert_eq!(
                 message,
-                "`site.theme.mermaid` must be Mermaid's settings, like `theme: forest`"
+                "`theme.mermaid` must be Mermaid's settings, like `theme: forest`"
             );
         }
 
@@ -3499,7 +3554,7 @@ mod tests {
             let message = error(&site, &mermaid(&format!("\n      theme: {value}")));
             assert_eq!(
                 message,
-                "`site.theme.mermaid.theme` must be one of Mermaid's themes: default, base, \
+                "`theme.mermaid.theme` must be one of Mermaid's themes: default, base, \
                  dark, forest, neutral, neo, neo-dark, redux, redux-dark, redux-color, \
                  redux-dark-color"
             );
@@ -3511,12 +3566,12 @@ mod tests {
         let message = error(&site, &mermaid(settings));
         assert_eq!(
             message,
-            "`site.theme.mermaid.themeVariables.primaryColor` is empty: put a colour in quotes, \
+            "`theme.mermaid.themeVariables.primaryColor` is empty: put a colour in quotes, \
              like \"#6f42c1\", or YAML reads it as a comment"
         );
         let message = error(&site, &mermaid("\n      fontFamily:"));
         assert!(
-            message.starts_with("`site.theme.mermaid.fontFamily` is empty: "),
+            message.starts_with("`theme.mermaid.fontFamily` is empty: "),
             "{message}"
         );
     }
@@ -3524,14 +3579,14 @@ mod tests {
     #[test]
     fn an_empty_colour_explains_itself() {
         let (_tmp, site) = scratch(&[]);
-        let colors = |settings: &str| format!("site:\n  theme:\n    colors:{settings}\n");
+        let colors = |settings: &str| format!("theme:\n  colors:{settings}\n");
 
         // YAML reads a colour after `#` as a comment, leaving its setting
         // empty, which the theme couldn't tell from one that isn't set.
         let message = error(&site, &colors("\n      primary: #6f42c1"));
         assert_eq!(
             message,
-            "`site.theme.colors.primary` is empty: put a colour in quotes, like \"#6f42c1\", or \
+            "`theme.colors.primary` is empty: put a colour in quotes, like \"#6f42c1\", or \
              YAML reads it as a comment"
         );
 
@@ -3542,8 +3597,8 @@ mod tests {
         )
         .unwrap();
         let config = load(&site).unwrap();
-        assert_eq!(get(&config.site, "theme.colors.primary"), Some("#6f42c1"));
-        assert_eq!(get(&config.site, "theme.colors.info"), Some("#2f6fdb"));
+        assert_eq!(get(&config.theme, "colors.primary"), Some("#6f42c1"));
+        assert_eq!(get(&config.theme, "colors.info"), Some("#2f6fdb"));
 
         // Anything else there is the theme's to read, as it's written.
         for settings in [" teal", "\n      primary: 7"] {
@@ -3952,13 +4007,13 @@ mod tests {
         let (_tmp, site) = scratch(&[("theme/_templates/default.html", "")]);
         let loaded = || {
             let cfg = load(&site).unwrap();
-            (cfg.site, cfg.page)
+            (cfg.site, cfg.page, cfg.theme)
         };
 
         // Without a little.yml, or with one that's empty or only comments, a
         // site gets little's defaults and the built-in theme's.
         let builtin = with_builtin_theme();
-        let builtin = (builtin.site, builtin.page);
+        let builtin = (builtin.site, builtin.page, builtin.theme);
         assert_eq!(loaded(), builtin);
         for site_cfg in ["", "# nothing to set yet\n"] {
             std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
@@ -3967,15 +4022,9 @@ mod tests {
 
         // The same goes for a theme's little.yml.
         std::fs::write(site.join(CONFIG_FILE), IN_THEME).unwrap();
-        let Level {
-            site: mut expected,
-            page,
-        } = builtin_defaults();
-        let Some(Value::Mapping(theme)) = expected.get_mut("theme") else {
-            panic!("little should default `theme`");
-        };
-        theme.insert("source".into(), "./theme".into());
-        let expected = (expected, page);
+        let mut expected = builtin_defaults();
+        (expected.theme).insert("source".into(), "./theme".into());
+        let expected = (expected.site, expected.page, expected.theme);
         assert_eq!(loaded(), expected);
         std::fs::write(site.join("theme").join(CONFIG_FILE), "# nothing\n").unwrap();
         assert_eq!(loaded(), expected);
@@ -3983,14 +4032,22 @@ mod tests {
 
     #[test]
     fn little_defaults_only_its_own_settings() {
-        let Level { site, page } = builtin_defaults();
+        let Level {
+            site,
+            page,
+            theme,
+            plugins,
+        } = builtin_defaults();
         assert_eq!(get(&site, "source.directory"), Some("./docs"));
         // It leaves out none of a source's files, but hidden ones.
         let none = Value::Sequence(Vec::new());
         assert_eq!(value(&site, "source.exclude"), Some(&none));
         assert_eq!(get(&site, "destination"), Some("./dist"));
         let number = |path: &str| value(&site, path).and_then(Value::as_u64);
-        assert_eq!(value(&site, "theme.enabled"), Some(&true.into()));
+        // The built-in theme, whose settings are its own, and no plugins.
+        assert_eq!(value(&theme, "enabled"), Some(&true.into()));
+        assert_eq!(theme.len(), 1);
+        assert!(plugins.is_empty());
         assert_eq!(get(&site, "serve.host"), Some("127.0.0.1"));
         assert_eq!(number("serve.port"), Some(8080));
         // Search is a theme's to turn on, with a box to search in.
@@ -4107,9 +4164,9 @@ mod tests {
         // plugins off, and another on, and adds its own, which reads two
         // folders.
         let site_cfg = format!(
-            "{IN_THEME}  plugins:\n    ann:\n      style: fancy\n    \
-             old:\n      enabled: false\n    new:\n      enabled: true\n    \
-             cal:\n      wasm: tools/cal.wasm\n      read: [./src/, examples]\n      depth: 2\n"
+            "{IN_THEME}plugins:\n  ann:\n    style: fancy\n  \
+             old:\n    enabled: false\n  new:\n    enabled: true\n  \
+             cal:\n    wasm: tools/cal.wasm\n    read: [./src/, examples]\n    depth: 2\n"
         );
         std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
 
@@ -4141,7 +4198,7 @@ mod tests {
         );
 
         // `read` can name one folder, like the site's own.
-        let site_cfg = "site:\n  plugins:\n    cal:\n      wasm: ./cal.wasm\n      read: .\n";
+        let site_cfg = "plugins:\n  cal:\n    wasm: ./cal.wasm\n    read: .\n";
         std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
         assert_eq!(
             load(&site).unwrap().plugins,
@@ -4154,7 +4211,7 @@ mod tests {
         );
 
         // A site can name none.
-        for site_cfg in ["", "site:\n  plugins:\n", "site: { plugins: {} }\n"] {
+        for site_cfg in ["", "plugins:\n", "plugins: {}\n"] {
             std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
             assert_eq!(load(&site).unwrap().plugins, [], "{site_cfg}");
         }
@@ -4174,7 +4231,7 @@ mod tests {
             (
                 "plugins: [./bob.wasm]\n",
                 format!(
-                    "`site.plugins` in {file} must name each plugin, with its settings, like \
+                    "`plugins` in {file} must hold each plugin, with its settings, like \
                      `bob: {{ wasm: ./plugins/bob.wasm }}`"
                 ),
             ),
@@ -4573,10 +4630,11 @@ mod tests {
         );
         // Settings that would stop the build, were they the site's, aren't
         // read, nor is anything beside its `site`.
-        let old_cfg = "site:\n  theme: ./elsewhere\n  name: Old\n  url: https://old.example.com\n  \
+        let old_cfg = "site:\n  name: Old\n  url: https://old.example.com\n  \
                        source:\n    directory: ./src\n    exclude: [/drafts/]\n  versions: []\n  \
                        navigation:\n    items: [{ title: Old, url: / }]\n    prune: 1\n  \
-                       search: true\n  plugins: [./cal.wasm]\n\
+                       search: true\n\
+                       theme: ./elsewhere\nplugins: [./cal.wasm]\n\
                        author: Old\npage:\n  outline: false\n";
         let (_tmp, site) = scratch(&[
             ("theme/little.yml", &theme_cfg),
@@ -4588,10 +4646,10 @@ mod tests {
              repository:\n    url: https://github.com/example/docs\n  destination: ./public\n  \
              source:\n    directory: ./content\n    exclude: [/notes/]\n  \
              navigation:\n    items: [{{ title: New, url: / }}]\n  \
-             plugins:\n    ann:\n      wasm: ./ann.wasm\n      read: ./lib\n  \
              versions:\n    - {{ title: \"2.0\", url: / }}\n    \
              - {{ title: \"1.4\", url: /1.4, ref: v1.4 }}\n\
-             page:\n  author: New\n"
+             page:\n  author: New\n\
+             plugins:\n  ann:\n    wasm: ./ann.wasm\n    read: ./lib\n"
         );
         std::fs::write(site.join(CONFIG_FILE), site_cfg).unwrap();
         let config = load(&site).unwrap();
@@ -4609,18 +4667,18 @@ mod tests {
         // But the rest is the site's, with plugins that read their folders
         // at the ref.
         for key in [
-            "theme",
             "name",
             "url",
             "repository",
             "versions",
-            "plugins",
             "search",
             "navigation.prune",
         ] {
             assert_eq!(value(&version.site, key), value(&config.site, key), "{key}");
         }
         assert_eq!(version.page, config.page);
+        assert_eq!(version.theme, config.theme);
+        assert_eq!(version.plugin_settings, config.plugin_settings);
         assert_eq!(version.themes, config.themes);
         assert_eq!(version.url, config.url);
         assert_eq!(version.repo, config.repo);
@@ -4696,14 +4754,14 @@ mod tests {
         assert_eq!(value(&version.site, "navigation.items"), Some(&own_nav));
         assert_eq!(version.plugins, std::slice::from_ref(&ann));
         // Each path as little writes it: on Windows, with `\` throughout.
-        let plugins: Value = serde_yaml::from_str(&format!(
+        let plugins: Mapping = serde_yaml::from_str(&format!(
             "{{ bob: {{ wasm: '{}', enabled: false }}, \
              ann: {{ wasm: '{}', read: [./src, lib] }} }}",
             site.join("theme").join("bob.wasm").display(),
             site.join("ann.wasm").display()
         ))
         .unwrap();
-        assert_eq!(version.site.get("plugins"), Some(&plugins));
+        assert_eq!(version.plugin_settings, plugins);
         std::fs::remove_file(old.join(CONFIG_FILE)).unwrap();
         let version = config.for_version(&v14, &old, file).unwrap();
         assert_eq!(value(&version.site, "navigation.items"), Some(&own_nav));
@@ -4733,21 +4791,27 @@ mod tests {
         let (_tmp, site) = scratch(&[(CONFIG_FILE, site_cfg)]);
         let config = load(&site).unwrap();
         // The config a plugin's hook is given, with `change` made to its
-        // `site` and its `page`, given back.
+        // groups, given back.
+        let given = |change: &dyn Fn(&mut Mapping)| {
+            let mut groups = config.groups();
+            change(&mut groups);
+            config.hooked(&site, groups).map_err(|e| format!("{e:#}"))
+        };
+        // The same, with `change` made to its `site` and its `page`.
         let hook = |change: &dyn Fn(&mut Mapping, &mut Mapping)| {
             let (mut settings, mut page) = (config.site.clone(), config.page.clone());
             change(&mut settings, &mut page);
-            let groups = Mapping::from_iter([
-                ("site".into(), Value::Mapping(settings)),
-                ("page".into(), Value::Mapping(page)),
-            ]);
-            config.hooked(&site, groups).map_err(|e| format!("{e:#}"))
+            given(&|groups| {
+                groups.insert("site".into(), Value::Mapping(settings.clone()));
+                groups.insert("page".into(), Value::Mapping(page.clone()));
+            })
         };
         let settings = |yaml: &str| serde_yaml::from_str::<Value>(yaml).unwrap();
 
-        // It's given both groups, as `little config` prints them.
+        // It's given the four groups, as `little config` prints them.
         let groups = config.groups();
-        assert_eq!(Vec::from_iter(groups.keys()), ["site", "page"]);
+        let names = ["site", "page", "theme", "plugins"];
+        assert_eq!(Vec::from_iter(groups.keys()), names);
 
         let hooked = hook(&|site, page| {
             site.insert("title".into(), "Hooked".into());
@@ -4765,8 +4829,8 @@ mod tests {
         };
         assert_eq!(hooked.page_settings, outlined);
 
-        let fixed = "but plugins can't change `site.theme.enabled`, `site.theme.source`, \
-                     `site.plugins`, `site.source`, `site.destination`, or `site.serve`";
+        let fixed = "but plugins can't change `theme.enabled`, `theme.source`, `plugins`, \
+                     `site.source`, `site.destination`, or `site.serve`";
         let changed = hook(&|site, _| {
             site.insert("serve".into(), settings("{ host: 127.0.0.1, port: 9001 }"));
         });
@@ -4774,30 +4838,25 @@ mod tests {
             changed.unwrap_err(),
             format!("changes `site.serve`, {fixed}")
         );
-        let changed = hook(&|site, _| {
-            site.shift_remove("theme");
+        let changed = given(&|groups| {
+            groups.shift_remove("theme");
         });
         assert_eq!(
             changed.unwrap_err(),
-            format!("changes `site.theme.enabled`, {fixed}")
+            format!("changes `theme.enabled`, {fixed}")
         );
-        let changed = hook(&|site, _| {
-            site.insert(
-                "theme".into(),
-                settings("{ enabled: true, source: ./mine }"),
-            );
+        let changed = given(&|groups| {
+            let theme = settings("{ enabled: true, source: ./mine }");
+            groups.insert("theme".into(), theme);
         });
         assert_eq!(
             changed.unwrap_err(),
-            format!("changes `site.theme.source`, {fixed}")
+            format!("changes `theme.source`, {fixed}")
         );
-        let changed = hook(&|site, _| {
-            site.insert("plugins".into(), settings("{ bob: { wasm: ./bob.wasm } }"));
+        let changed = given(&|groups| {
+            groups.insert("plugins".into(), settings("{ bob: { wasm: ./bob.wasm } }"));
         });
-        assert_eq!(
-            changed.unwrap_err(),
-            format!("changes `site.plugins`, {fixed}")
-        );
+        assert_eq!(changed.unwrap_err(), format!("changes `plugins`, {fixed}"));
         // Nor what the source leaves out, beside the folder it's in.
         let changed = hook(&|site, _| {
             let source = settings("{ directory: ./docs, exclude: [/drafts/] }");
@@ -4807,14 +4866,14 @@ mod tests {
             changed.unwrap_err(),
             format!("changes `site.source`, {fixed}")
         );
-        // How the site looks is a plugin's to change, beside the theme it's
-        // in.
-        let hooked = hook(&|site, _| {
+        // The theme's own settings are a plugin's to change, beside the
+        // theme the site is in.
+        let hooked = given(&|groups| {
             let theme = settings("{ enabled: true, fonts: { body: serif } }");
-            site.insert("theme".into(), theme);
+            groups.insert("theme".into(), theme);
         })
         .unwrap();
-        assert_eq!(get(&hooked.site, "theme.fonts.body"), Some("serif"));
+        assert_eq!(get(&hooked.theme, "fonts.body"), Some("serif"));
 
         let changed = hook(&|_, page| {
             page.insert("outline".into(), settings("{ enabled: true }"));
@@ -4832,8 +4891,9 @@ mod tests {
         assert_eq!(
             message,
             "gives back a config little can't use: the config it gives back sets `title` beside \
-             `site` and `page`, but a little.yml holds only those two: put it under `site`, with \
-             the site's settings, or under `page`, with every page's"
+             `site`, `page`, `theme`, and `plugins`, but a little.yml holds only those four: put \
+             it under `site`, with the site's settings, `page`, with every page's, `theme`, with \
+             the theme's, or `plugins`, with a plugin's"
         );
     }
 }

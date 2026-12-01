@@ -5,7 +5,7 @@
 /// A plugin exports only the hooks it needs, and little calls each as the
 /// build reaches it, in the order they're written here. Each gets what the
 /// build has made so far, and gives back what the build goes on with. A
-/// site's plugins are called in the order its `site.plugins` names them,
+/// site's plugins are called in the order its `plugins` names them,
 /// each with what the one before it gave back.
 package little:plugin@0.2.1;
 
@@ -29,9 +29,9 @@ interface setup {
 /// Changes the site's config.
 interface config {
     /// Called once, with the site's config, as `little config` prints it, as
-    /// a JSON object, with its two groups, `site` and `page`. Gives back the
-    /// config the build goes on with, which can change any setting but
-    /// `site.theme.enabled`, `site.theme.source`, `site.plugins`,
+    /// a JSON object, with its four groups, `site`, `page`, `theme`, and
+    /// `plugins`. Gives back the config the build goes on with, which can
+    /// change any setting but `theme.enabled`, `theme.source`, `plugins`,
     /// `site.source`, `site.destination`, and `site.serve`. An error stops
     /// the build.
     config: func(config: string) -> result<string, string>;

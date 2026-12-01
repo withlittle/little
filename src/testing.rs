@@ -18,7 +18,7 @@ use crate::render::{Rendered, parse_document};
 /// A `little.yml` that chooses the theme in `./theme`, whose templates say
 /// what a test builds. A test adds its site's other settings to it, under
 /// its `site`, each after two spaces.
-pub(crate) const IN_THEME: &str = "site:\n  theme:\n    source: ./theme\n";
+pub(crate) const IN_THEME: &str = "theme:\n  source: ./theme\nsite:\n";
 
 /// A fresh scratch folder holding `files`, each a (path, contents) pair.
 /// It's deleted when the [`TempDir`] is dropped, so a test keeps it, as

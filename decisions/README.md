@@ -106,3 +106,4 @@ made, and link to each other.
 - [0094 — A site's logo and icon](0094-a-sites-logo-and-icon.md)
 - [0095 — What built a site, as `site.generator`](0095-what-built-a-site-as-site-generator.md)
 - [0096 — The built-in theme's footer](0096-the-built-in-themes-footer.md)
+- [0097 — `theme` and `plugins`, beside `site` and `page`](0097-theme-and-plugins-beside-site-and-page.md)

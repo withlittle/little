@@ -84,8 +84,8 @@ enum Commands {
         #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
         port: Option<u16>,
     },
-    /// Print the site's config, its `site` and `page`: little's, its
-    /// theme's, and its own, merged
+    /// Print the site's config, its `site`, `page`, `theme`, and `plugins`:
+    /// little's, its theme's, and its own, merged
     Config,
 }
 

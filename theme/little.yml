@@ -4,31 +4,6 @@
 # `theme.enabled` or `theme.source` here.
 site:
   name: "Documentation"
-  # The theme's own settings. Most are how a site looks: the settings the
-  # stylesheet's tokens are worked out from, which the template writes into
-  # each page.
-  theme:
-    # One colour each, in quotes, as YAML reads what follows a # as a comment.
-    # The theme takes a colour's hue and its strength, and chooses each
-    # lightness itself, so any colour reads on the page, in light and dark.
-    colors:
-      # Links, markers, the tint of every grey, and the Important alert.
-      primary: "#7c3aed"
-      # The Note, Tip, Warning, and Caution alerts.
-      info: "#2f6fdb"
-      success: "#1f9d57"
-      warning: "#b7791f"
-      danger: "#d6453d"
-    # Each a CSS font-family. `heading` has no default: headings are in the
-    # body's font, until a site sets one.
-    fonts:
-      body: ui-sans-serif, system-ui, sans-serif
-      code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
-    # How round corners are: a CSS length, or 0 for square ones.
-    radius: 0.5rem
-    # `footer.links`, the footer's links, has no default: a site lists each
-    # with a `title` and a `url`, from the root of the site, like /privacy,
-    # or a whole address.
   # The site's copyright notice, in the footer, for a site that names who
   # holds its copyright, as `holder`, which has no default either: only the
   # site knows. `rights` is what the notice says after the holder, and
@@ -45,3 +20,28 @@ page:
   outline:
     depth:
       max: 3
+# The theme's own settings. Most are how a site looks: the settings the
+# stylesheet's tokens are worked out from, which the template writes into
+# each page.
+theme:
+  # One colour each, in quotes, as YAML reads what follows a # as a comment.
+  # The theme takes a colour's hue and its strength, and chooses each
+  # lightness itself, so any colour reads on the page, in light and dark.
+  colors:
+    # Links, markers, the tint of every grey, and the Important alert.
+    primary: "#7c3aed"
+    # The Note, Tip, Warning, and Caution alerts.
+    info: "#2f6fdb"
+    success: "#1f9d57"
+    warning: "#b7791f"
+    danger: "#d6453d"
+  # Each a CSS font-family. `heading` has no default: headings are in the
+  # body's font, until a site sets one.
+  fonts:
+    body: ui-sans-serif, system-ui, sans-serif
+    code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+  # How round corners are: a CSS length, or 0 for square ones.
+  radius: 0.5rem
+  # `footer.links`, the footer's links, has no default: a site lists each
+  # with a `title` and a `url`, from the root of the site, like /privacy,
+  # or a whole address.

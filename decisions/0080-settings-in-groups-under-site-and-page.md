@@ -19,7 +19,10 @@
   its `icon` beside it, and by
   [0096](./0096-the-built-in-themes-footer.md), which has `site.theme` hold
   what a part the theme draws holds, like its footer's links, beside how
-  the site looks
+  the site looks, and by
+  [0097](./0097-theme-and-plugins-beside-site-and-page.md), which moves
+  `site.theme` and `site.plugins` out of `site`, as `theme` and `plugins`,
+  beside it, and gives templates each by its name
 - Date: 2026-11-18
 - Amends: [0002](./0002-theme-structure.md),
   [0003](./0003-choosing-and-layering-themes.md),

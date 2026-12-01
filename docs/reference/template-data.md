@@ -1,13 +1,14 @@
 ---
 title: Template data
-description: The data each of a theme's templates gets, site and page, and the filters little adds.
+description: The data each of a theme's templates gets, site, page, theme, and plugins, and the filters little adds.
 ---
 
 # Template data
 
 Each of a theme's [templates](../themes/making-a-theme.md#templates) gets
-the site as `site`, and the page it renders as `page`. A page leaves out
-anything it doesn't have, rather than setting it to null, so
+the site as `site`, the page it renders as `page`, the theme's settings as
+[`theme`](#theme), and the site's plugins as [`plugins`](#plugins). A page
+leaves out anything it doesn't have, rather than setting it to null, so
 `{% if page.description %}` and `{{ page.description | default("…") }}`
 both work.
 
@@ -68,6 +69,21 @@ from, and its `page.redirect` is where it leads.
 
 A page's frontmatter has the last word on `page`, as
 [Frontmatter wins](../writing/frontmatter.md#frontmatter-wins) explains.
+
+## theme
+
+`theme` holds [the theme's settings](settings.md#the-themes-settings),
+merged: the theme's own, like `theme.colors.primary` in the built-in theme,
+with the site's over them, beside `theme.enabled`, `theme.source`, and
+`theme.mermaid`. Every template gets it, with nothing in it if neither sets
+any.
+
+## plugins
+
+`plugins` holds each [plugin](../plugins/using-plugins.md) the site uses,
+by its name, with its settings as the plugin gets them: without `wasm` and
+`enabled`. A plugin that's turned off isn't there, so
+`{% if plugins.sitemap %}` is true only of a site that writes a sitemap.
 
 ## Dates
 

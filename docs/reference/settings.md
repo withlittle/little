@@ -5,8 +5,15 @@ description: Every setting little has, its default, and where it's documented.
 
 # Settings
 
-A `little.yml` holds two groups, and nothing else: `site`, the site's
-settings, and `page`, [settings for every page](#every-pages-settings).
+A `little.yml` holds four groups, and nothing else, each named for whose
+settings it holds:
+
+| Group | Holds |
+| ----- | ----- |
+| `site` | the site's settings, which [little names](#littles-settings) |
+| `page` | [settings for every page](#every-pages-settings) |
+| `theme` | [the theme's settings](#the-themes-settings), which the theme names |
+| `plugins` | [each plugin's settings](#plugins-settings), which the plugin names |
 
 ```yaml
 # little.yml
@@ -14,6 +21,12 @@ site:
   name: My Project
 page:
   author: The team
+theme:
+  colors:
+    primary: "#0d9488"
+plugins:
+  sitemap:
+    wasm: ./little_sitemap.wasm
 ```
 
 little's own `little.yml` is compiled into it, the theme's goes over it,
@@ -34,9 +47,6 @@ any of them:
 | `source.directory` | `./docs` | the folder a site is [built from](../getting-started/configuring.md#choosing-folders) |
 | `source.exclude` | none | the paths of the files there it [leaves out](../writing/pages-and-files.md#leaving-files-out), each with those under it |
 | `destination` | `./dist` | the folder a site is [built into](../getting-started/configuring.md#choosing-folders) |
-| `theme.source` | none, for the built-in theme | the [theme](../themes/choosing-a-theme.md) a site is built with, by its folder, or its archive's URL, or the one a theme [builds on](../themes/choosing-a-theme.md#building-on-another-theme) |
-| `theme.enabled` | `true`, for a site; none, for a theme | in a theme, `true` [builds on](../themes/choosing-a-theme.md#building-on-another-theme) the built-in theme |
-| `theme.mermaid` | none | how [diagrams look](../writing/diagrams.md#choosing-how-diagrams-look), in Mermaid's own config |
 | `language` | `en` | the [language](../getting-started/configuring.md#choosing-the-sites-language) the site's written in, like `pt` |
 | `territory` | `US` | the country it's written for, like `BR` |
 | `url` | none | where the site's [published](../getting-started/publishing.md#choosing-the-sites-url), like `https://withlittle.github.io/little` |
@@ -51,7 +61,6 @@ any of them:
 | `markdown.highlight` | `pygments` | the classes [code is highlighted](../writing/code.md#choosing-how-code-is-highlighted) with |
 | `markdown.math` | `mathml` | how [math is written](../writing/math.md#choosing-how-math-is-written) |
 | `markdown.mermaid` | `svg` | how [diagrams are drawn](../writing/diagrams.md#choosing-how-diagrams-are-drawn) |
-| `plugins` | none | the [plugins](../plugins/using-plugins.md) a site uses, each with its `wasm` file and its settings |
 | `versions` | none | the site's [versions](../writing/versions.md), each with its `title`, `url`, and git `ref` |
 | `redirects` | none | the site's [redirects](../writing/pages-and-files.md#redirects), each with the URL it leads `to`, and the URLs it's `from`, or a folder for each, like `/tools/*` |
 | `serve.host` | `127.0.0.1` | the host `little serve` [serves at](commands.md#choosing-where-to-serve) |
@@ -63,19 +72,46 @@ any of them:
 | `built` | when the build starts | when a theme says the site was [built](template-data.md#dates) |
 | `modified` | when the site's newest commit was made | when a theme says the site [last changed](template-data.md#dates) |
 
-## The built-in theme's settings
-
-The built-in theme's
-[`little.yml`](https://github.com/withlittle/little/blob/main/theme/little.yml)
-goes over little's, with settings of its own, like `name` and `theme.colors`,
-which
-[Configuring](../getting-started/configuring.md#the-built-in-themes-settings)
-lists.
-
 ## Your own settings
 
 Any other key under `site` reaches the theme as `site.<key>`, for a theme
 that shows it, like `announcement: "2.1 is out!"` as `site.announcement`.
+
+## The theme's settings
+
+little reads three settings under `theme`:
+
+| Key | Default | Chooses… |
+| --- | ------- | -------- |
+| `source` | none, for the built-in theme | the [theme](../themes/choosing-a-theme.md) a site is built with, by its folder, or its archive's URL, or the one a theme [builds on](../themes/choosing-a-theme.md#building-on-another-theme) |
+| `enabled` | `true`, for a site; none, for a theme | in a theme, `true` [builds on](../themes/choosing-a-theme.md#building-on-another-theme) the built-in theme |
+| `mermaid` | none | how [diagrams look](../writing/diagrams.md#choosing-how-diagrams-look), in Mermaid's own config |
+
+Every other key there is the theme's own, which it
+[names and reads itself](../themes/making-a-theme.md#a-themes-config), as
+`theme.<key>`.
+
+### The built-in theme's settings
+
+The built-in theme's
+[`little.yml`](https://github.com/withlittle/little/blob/main/theme/little.yml)
+goes over little's, with settings of its own, like `theme.colors` and the
+site's `name`, which
+[Configuring](../getting-started/configuring.md#the-built-in-themes-settings)
+lists.
+
+## Plugins' settings
+
+`plugins` names each [plugin](../plugins/using-plugins.md) a site uses,
+which run in that order. little reads three settings under each:
+
+| Key | Default | Chooses… |
+| --- | ------- | -------- |
+| `wasm` | none | the plugin's `.wasm` file, by its path, or an `https://` URL |
+| `read` | none | the [folders it can read](../plugins/using-plugins.md#the-sandbox), which only the site's `little.yml` can set |
+| `enabled` | `true` | `false` turns a theme's plugin off |
+
+Every other key there is the plugin's own, which its page lists.
 
 ## Every page's settings
 
