@@ -847,7 +847,8 @@ mod tests {
     #[test]
     fn a_source_can_hold_the_destination() {
         let (_tmp, site_dir) = scratch(&SITE);
-        let site_cfg = "theme:\n  source: ./theme\nsite:\n  destination: ./docs/_build\n";
+        let site_cfg = "theme:\n  source: ./theme\nsite:\n  \
+                        destination:\n    directory: ./docs/_build\n";
         std::fs::write(site_dir.join("little.yml"), site_cfg).unwrap();
         assert_only_edits_wake(&site_dir, &site_dir.join("docs/guide/install.md"));
     }
@@ -921,7 +922,9 @@ mod tests {
         // it, so the site's destination is inside the watched theme: beside
         // the site's docs, or anywhere else in the theme.
         for destination in ["./dist", "../site"] {
-            let demo_cfg = format!("theme:\n  source: ..\nsite:\n  destination: {destination}\n");
+            let demo_cfg = format!(
+                "theme:\n  source: ..\nsite:\n  destination:\n    directory: {destination}\n"
+            );
             let (_tmp, theme_dir) = scratch(&[
                 ("little.yml", "site: { footer: Thanks }\n"),
                 ("_templates/default.html", "{{ page.content | safe }}"),

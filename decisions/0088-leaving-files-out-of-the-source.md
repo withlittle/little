@@ -1,6 +1,8 @@
 # 0088 — Leaving files out of the source
 
-- Status: accepted
+- Status: accepted; amended by
+  [0098](./0098-site-destination-a-group-like-site-source.md), which makes
+  `site.destination` a group too, of the `directory` a site is built into
 - Date: 2026-11-28
 - Amends: [0012](./0012-hidden-files.md),
   [0015](./0015-files-and-relative-links.md),

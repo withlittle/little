@@ -25,9 +25,11 @@ site:
     directory: ./docs
     exclude: []
 
-  # The folder a site is built into, which every build wipes. Wherever
-  # either folder is set, it's relative to the site's folder.
-  destination: ./dist
+  # Where a site is built: `directory`, the folder it's built into, which
+  # every build wipes. Wherever either folder is set, it's relative to the
+  # site's folder.
+  destination:
+    directory: ./dist
 
   navigation:
     # Whether each page's nav lists what's in a folder only if the page is in

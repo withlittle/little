@@ -130,15 +130,16 @@ square corners.
 ## Choosing folders
 
 little builds a site from `docs/` into `dist/`. To use other folders, set
-`source.directory` and `destination`, relative to the folder with
-`little.yml`, or absolute:
+`source.directory` and `destination.directory`, relative to the folder
+with `little.yml`, or absolute:
 
 ```yaml
 # little.yml
 site:
   source:
     directory: ./content
-  destination: ./public
+  destination:
+    directory: ./public
 ```
 
 Each build replaces everything in the destination, so keep only builds

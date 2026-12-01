@@ -3864,7 +3864,7 @@ mod tests {
             (
                 "little.yml",
                 "theme:\n  source: ./theme\nsite:\n  source:\n    directory: ./content\n  \
-                 destination: ./public\n",
+                 destination:\n    directory: ./public\n",
             ),
             ("content/README.md", "# Home\n"),
             ("content/guide/install.md", "# Install\n"),
@@ -4092,7 +4092,7 @@ mod tests {
         let (_tmp, root) = scratch(&files);
         let site = root.join("site");
         let build_into = |destination: &str| {
-            let site_cfg = format!("{IN_THEME}  destination: {destination}\n");
+            let site_cfg = format!("{IN_THEME}  destination:\n    directory: {destination}\n");
             fs::write(site.join("little.yml"), site_cfg).unwrap();
             build(&site)
         };
@@ -4217,7 +4217,7 @@ mod tests {
         ]);
         // However its path is written. The second build finds the first's.
         for destination in ["./docs/_build", "./docs/../docs/_build"] {
-            let site_cfg = format!("{IN_THEME}  destination: {destination}\n");
+            let site_cfg = format!("{IN_THEME}  destination:\n    directory: {destination}\n");
             fs::write(site.join("little.yml"), site_cfg).unwrap();
             build(&site).unwrap();
             build(&site).unwrap();
@@ -7433,7 +7433,7 @@ mod tests {
         fs::remove_dir_all(&dist).unwrap();
         let built = rebuild(&site, &built).unwrap();
         assert_eq!(fs::read_to_string(dist.join("index.html")).unwrap(), "Home");
-        let config = format!("{IN_THEME}  destination: ./public\n");
+        let config = format!("{IN_THEME}  destination:\n    directory: ./public\n");
         write(&site, &[("little.yml", &config)]);
         rebuild(&site, &built).unwrap();
         let public = fs::read_to_string(site.join("public/index.html")).unwrap();

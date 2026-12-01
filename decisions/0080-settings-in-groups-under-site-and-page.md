@@ -22,7 +22,9 @@
   the site looks, and by
   [0097](./0097-theme-and-plugins-beside-site-and-page.md), which moves
   `site.theme` and `site.plugins` out of `site`, as `theme` and `plugins`,
-  beside it, and gives templates each by its name
+  beside it, and gives templates each by its name, and by
+  [0098](./0098-site-destination-a-group-like-site-source.md), which makes
+  `site.destination` a group, of the `directory` a site is built into
 - Date: 2026-11-18
 - Amends: [0002](./0002-theme-structure.md),
   [0003](./0003-choosing-and-layering-themes.md),
