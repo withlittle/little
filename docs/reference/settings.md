@@ -46,7 +46,7 @@ any of them:
 | --- | ------- | -------- |
 | `source.directory` | `./docs` | the folder a site is [built from](../getting-started/configuring.md#choosing-folders) |
 | `source.exclude` | none | the paths of the files there it [leaves out](../writing/pages-and-files.md#leaving-files-out), each with those under it |
-| `destination` | `./dist` | the folder a site is [built into](../getting-started/configuring.md#choosing-folders) |
+| `destination.directory` | `./dist` | the folder a site is [built into](../getting-started/configuring.md#choosing-folders) |
 | `language` | `en` | the [language](../getting-started/configuring.md#choosing-the-sites-language) the site's written in, like `pt` |
 | `territory` | `US` | the country it's written for, like `BR` |
 | `url` | none | where the site's [published](../getting-started/publishing.md#choosing-the-sites-url), like `https://withlittle.github.io/little` |

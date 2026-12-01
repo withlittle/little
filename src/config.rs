@@ -37,8 +37,8 @@
 //!
 //! `source` holds the `directory` a site is built from, and `exclude`, the
 //! paths of the files there it leaves out, each with the files under it.
-//! `destination` names the folder it's built into. Any level can set either
-//! folder, but they're always relative to the site.
+//! `destination` holds the `directory` it's built into. Any level can set
+//! either folder, but they're always relative to the site.
 //!
 
 //! `navigation` holds the site's nav, as `items`, if it sets one (see
@@ -144,7 +144,8 @@ pub struct Config {
     /// it, from `site.source.exclude`, as they're written, from the root of
     /// the folder, like `/drafts/`.
     pub source_exclude: Vec<String>,
-    /// The folder the site is built into, which every build wipes.
+    /// The folder the site is built into, which every build wipes, from
+    /// `site.destination.directory`.
     pub destination_dir: PathBuf,
     /// What `page` says of what little works out for every page, unless a
     /// page's own frontmatter says otherwise.
@@ -1160,12 +1161,13 @@ fn source_files(site_dir: &Path, site: &Mapping) -> Result<(PathBuf, Vec<String>
     Ok((directory, exclude))
 }
 
-/// The folder a site is built into, from `site.destination`. Like the
-/// source's, it's relative to the site even when a theme sets it.
+/// The folder a site is built into, from `site.destination`: its
+/// `directory`. Like the source's, it's relative to the site even when a
+/// theme sets it.
 fn destination(site_dir: &Path, site: &Mapping) -> Result<PathBuf> {
-    match site.get("destination") {
+    match group(site, "destination", "like `directory: ./dist`")?.get("directory") {
         Some(Value::String(path)) => Ok(resolve(site_dir, path)),
-        _ => bail!("`site.destination` must be the path to a folder"),
+        _ => bail!("`site.destination.directory` must be the path to a folder"),
     }
 }
 
@@ -2308,7 +2310,7 @@ mod tests {
                language: en\n  \
                territory: US\n  \
                source:\n    directory: ./docs\n    exclude: []\n  \
-               destination: ./dist\n  \
+               destination:\n    directory: ./dist\n  \
                navigation:\n    prune: false\n  \
                serve:\n    host: 127.0.0.1\n    port: 8080\n  \
                repository:\n    branch: main\n  \
@@ -2540,7 +2542,8 @@ mod tests {
         assert_eq!(folders("", ""), (site.join("docs"), site.join("dist")));
 
         // A theme can set them, but they're still relative to the site...
-        let theme = "site:\n  source:\n    directory: content\n  destination: ./public\n";
+        let theme = "site:\n  source:\n    directory: content\n  \
+                     destination:\n    directory: ./public\n";
         let expected = (site.join("content"), site.join("public"));
         assert_eq!(folders(theme, ""), expected);
 
@@ -2551,7 +2554,7 @@ mod tests {
 
         // Absolute paths work too.
         let out = root.join("out");
-        let site_cfg = format!("  destination: {}\n", out.display());
+        let site_cfg = format!("  destination:\n    directory: {}\n", out.display());
         assert_eq!(folders("", &site_cfg), (site.join("docs"), out));
     }
 
@@ -2565,8 +2568,23 @@ mod tests {
                 message,
                 "`site.source.directory` must be the path to a folder"
             );
+            let message = error(
+                &site,
+                &format!("site:\n  destination:\n    directory:{value}\n"),
+            );
+            assert_eq!(
+                message,
+                "`site.destination.directory` must be the path to a folder"
+            );
+        }
+        // Nor is anything but settings, or nothing, where the destination's
+        // go.
+        for value in [" true", " [public]", " public", ""] {
             let message = error(&site, &format!("site:\n  destination:{value}\n"));
-            assert_eq!(message, "`site.destination` must be the path to a folder");
+            assert_eq!(
+                message, "`site.destination` must be its settings, like `directory: ./dist`",
+                "{value}"
+            );
         }
 
         // Whether the source is there is for the build to say: the config
@@ -4042,7 +4060,7 @@ mod tests {
         // It leaves out none of a source's files, but hidden ones.
         let none = Value::Sequence(Vec::new());
         assert_eq!(value(&site, "source.exclude"), Some(&none));
-        assert_eq!(get(&site, "destination"), Some("./dist"));
+        assert_eq!(get(&site, "destination.directory"), Some("./dist"));
         let number = |path: &str| value(&site, path).and_then(Value::as_u64);
         // The built-in theme, whose settings are its own, and no plugins.
         assert_eq!(value(&theme, "enabled"), Some(&true.into()));
@@ -4600,7 +4618,7 @@ mod tests {
             )
         };
         for (key, value) in [
-            ("destination", "./old"),
+            ("destination", "{ directory: ./old }"),
             ("theme", "{ source: ./old-theme }"),
             ("repository", "{ branch: old }"),
             ("search", "{ enabled: false }"),
@@ -4643,7 +4661,8 @@ mod tests {
         ]);
         let site_cfg = format!(
             "{IN_THEME}  name: New\n  url: https://example.com/docs\n  \
-             repository:\n    url: https://github.com/example/docs\n  destination: ./public\n  \
+             repository:\n    url: https://github.com/example/docs\n  \
+             destination:\n    directory: ./public\n  \
              source:\n    directory: ./content\n    exclude: [/notes/]\n  \
              navigation:\n    items: [{{ title: New, url: / }}]\n  \
              versions:\n    - {{ title: \"2.0\", url: / }}\n    \

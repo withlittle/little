@@ -107,3 +107,4 @@ made, and link to each other.
 - [0095 — What built a site, as `site.generator`](0095-what-built-a-site-as-site-generator.md)
 - [0096 — The built-in theme's footer](0096-the-built-in-themes-footer.md)
 - [0097 — `theme` and `plugins`, beside `site` and `page`](0097-theme-and-plugins-beside-site-and-page.md)
+- [0098 — `site.destination`, a group like `site.source`](0098-site-destination-a-group-like-site-source.md)
