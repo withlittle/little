@@ -632,14 +632,16 @@ mod tests {
             html(Some(Math::MathML)),
             "<math display=\"block\"><msup><mi>x</mi><mn>2</mn></msup></math>\n"
         );
-        // A theme's script finds it by its `data-math-style`, as comrak marks
-        // a block in `math` even with math off.
-        for math in [Some(Math::Tex), None] {
-            assert_eq!(
-                html(math),
-                "<pre><code class=\"language-math\" data-math-style=\"display\">x^2\n</code></pre>\n"
-            );
-        }
+        // A theme's script finds it by its `data-math-style`.
+        assert_eq!(
+            html(Some(Math::Tex)),
+            "<pre><code class=\"language-math\" data-math-style=\"display\">x^2\n</code></pre>\n"
+        );
+        // Off, it's code, as any other block is.
+        assert_eq!(
+            html(None),
+            "<pre class=\"highlight\"><code class=\"language-math\">x^2\n</code></pre>\n"
+        );
     }
 
     #[test]
