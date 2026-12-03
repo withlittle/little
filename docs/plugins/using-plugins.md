@@ -60,6 +60,7 @@ little's own plugins add:
 - pages from [Jupyter notebooks](jupyter.ipynb), [AsciiDoc](asciidoc.adoc),
   [Org mode](org-mode.org), or [reStructuredText](restructuredtext.rst)
 - a [sitemap](sitemap.md) of your site's pages, for search engines
+- an [`llms.txt`](llms-txt.md) of them, for AI agents
 
 Each one's page gives the URL of its `.wasm` file. Its releases, among
 [little's](https://github.com/withlittle/little/releases), list what

@@ -61,7 +61,8 @@ docs/guide/README.md   # → /guide/, and /guide/README.md
 
 A reader, or an AI agent, can then read a page as Markdown, at its URL
 with `.md` at the end, and follow the links between your files as in
-`docs/`.
+`docs/`. The [`llmstxt`](../plugins/llms-txt.md) plugin lists them all, in
+an `llms.txt`.
 
 Every other page can be read as Markdown at the same address. A page in
 [another format](#pages-and-urls) has its own file there, like

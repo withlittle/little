@@ -102,7 +102,8 @@ address.
 ## A sitemap
 
 For search engines, the [`sitemap`](../plugins/sitemap.md) plugin writes a
-`sitemap.xml` of your site's pages.
+`sitemap.xml` of your site's pages. For AI agents, the
+[`llmstxt`](../plugins/llms-txt.md) plugin writes an `llms.txt` of them.
 
 ## Checking it first
 

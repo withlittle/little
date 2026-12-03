@@ -109,3 +109,4 @@ made, and link to each other.
 - [0097 — `theme` and `plugins`, beside `site` and `page`](0097-theme-and-plugins-beside-site-and-page.md)
 - [0098 — `site.destination`, a group like `site.source`](0098-site-destination-a-group-like-site-source.md)
 - [0099 — Each page, as Markdown](0099-each-page-as-markdown.md)
+- [0100 — A plugin for `llms.txt`](0100-a-plugin-for-llms-txt.md)
