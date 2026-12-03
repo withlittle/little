@@ -21,6 +21,12 @@
 //! A page a plugin adds has no file, so has none, unless its own settings
 //! name one.
 //!
+//! Each page can be read as Markdown, too, at its file's path with `.md`,
+//! which the theme gets as `page.markdown.url`. A Markdown file is its own.
+//! For a file a plugin's `formats` hook reads, like a notebook, it's the
+//! parts the plugin gives, written beside it, and for a page a plugin adds,
+//! the Markdown the plugin gives. A page whose `source` is off has neither.
+//!
 //! Each of the site's `redirects` is a page too, at the URL it's from, in a
 //! folder there, so a host finds it with or without the URL's `/`, which
 //! the theme writes, to send its reader on to where the redirect leads. A
@@ -161,6 +167,8 @@ struct PageData<'a> {
     repository: FileLinks<'a>,
     /// Where the page's file is copied to, in the site.
     source: FileUrl<'a>,
+    /// Where the page is, as Markdown, in the site.
+    markdown: FileUrl<'a>,
     /// Where a redirect leads.
     #[serde(skip_serializing_if = "Option::is_none")]
     redirect: Option<Target<'a>>,
@@ -191,6 +199,7 @@ impl<'a> PageData<'a> {
                 edit: FileUrl { url: None },
             },
             source: FileUrl { url: None },
+            markdown: FileUrl { url: None },
             redirect: None,
         }
     }
@@ -1213,6 +1222,8 @@ fn read_source(
         let written = plugins.changes_source().then(|| text.clone());
         let text = plugins.source(&file, &origin, text);
         let folder = folder_url(&rel);
+        // The parts of a file a plugin reads, as Markdown.
+        let mut as_markdown = None;
         let rendered = match format {
             Format::Markdown => {
                 // A diagram is drawn as of now, so its page is parsed each
@@ -1240,6 +1251,7 @@ fn read_source(
                 rendered
             }
             Format::Plugin => plugins.read(&file, &text, &markdown).and_then(|parts| {
+                as_markdown = Some(parts::markdown(&parts));
                 parts::parse_parts(
                     parts,
                     &folder,
@@ -1269,12 +1281,28 @@ fn read_source(
         // the same path in the site, as any other file in the source is. A
         // page a plugin adds has no file: what the plugin gives is made
         // from something else.
-        if page.wants.source && !page.added {
-            files.push(StaticFile {
-                path: page.rel.clone(),
-                contents: written.unwrap_or(text).into_bytes(),
-                origin: page.origin.clone(),
-            });
+        //
+        // Every page can be read as Markdown, at its file's path with
+        // `.md`. A Markdown file is its own, and so is the Markdown a
+        // plugin adds a page as, which is written there, though it's not
+        // the page's source. A file a plugin reads has its parts written
+        // beside it.
+        let as_written = StaticFile {
+            path: page.rel.clone(),
+            contents: written.unwrap_or(text).into_bytes(),
+            origin: page.origin.clone(),
+        };
+        match as_markdown {
+            _ if !page.wants.source => {}
+            None => files.push(as_written),
+            Some(as_markdown) => {
+                files.extend((!page.added).then_some(as_written));
+                files.push(StaticFile {
+                    path: markdown_path(&page.rel),
+                    contents: as_markdown.into_bytes(),
+                    origin: format!("{}, as Markdown", page.origin),
+                });
+            }
         }
         pages.push(page);
     }
@@ -1524,6 +1552,10 @@ fn finish(
         // of the theme's files, which versions share, has that path too.
         let copied = (wants.source && !page.added)
             .then(|| format!("{}{}", place.url.path, file_url(&page.rel)));
+        // The page, as Markdown, is at its file's path with `.md`: the file
+        // itself, if it's Markdown, or what's written beside it.
+        let as_markdown = (wants.source)
+            .then(|| format!("{}{}", place.url.path, file_url(&markdown_path(&page.rel))));
         let in_versions = versions.map(|versions| versions.at(Some(&page.url)));
         let created = (page.dates.map(|dates| timestamp(dates.created))).transpose()?;
         let modified = (page.dates.map(|dates| timestamp(dates.modified))).transpose()?;
@@ -1560,6 +1592,9 @@ fn finish(
             },
             source: FileUrl {
                 url: copied.as_deref(),
+            },
+            markdown: FileUrl {
+                url: as_markdown.as_deref(),
             },
             redirect: None,
         };
@@ -2083,7 +2118,7 @@ fn page_value(
     }
     // A URL the settings write for the page's file gets the path, too:
     // the one little works out has it already.
-    for group in ["previous", "next", "source"] {
+    for group in ["previous", "next", "source", "markdown"] {
         link(within(settings.get_mut(group), "url"), url);
     }
     for group in ["breadcrumb", "outline"] {
@@ -2118,8 +2153,12 @@ fn page_value(
             named.shift_remove("url");
         }
     }
-    if let (false, Some(Value::Mapping(source))) = (wants.source, page.get_mut("source")) {
-        source.shift_remove("url");
+    // The page as Markdown is its file, or made from it, so `source` turns
+    // both off.
+    for group in ["source", "markdown"] {
+        if let (false, Some(Value::Mapping(group))) = (wants.source, page.get_mut(group)) {
+            group.shift_remove("url");
+        }
     }
     Ok(page)
 }
@@ -2390,6 +2429,13 @@ fn folder_url(rel: &Path) -> String {
 /// `/assets/style.css` for `assets/style.css`.
 fn file_url(rel: &Path) -> String {
     format!("/{}", slashed(rel))
+}
+
+/// Where the page read from the file at `rel` is, as Markdown: the file's
+/// own path, for a Markdown file, and with `.md` for any other, like
+/// `analysis.md` for `analysis.ipynb`.
+fn markdown_path(rel: &Path) -> PathBuf {
+    rel.with_extension("md")
 }
 
 /// The path of the file at `url`, from the root of its version, like
@@ -4313,21 +4359,30 @@ mod tests {
         let built = build(&site).unwrap();
 
         // Each is built into its page, as a Markdown file is, and its file
-        // is copied beside it, as a Markdown file's is.
+        // is copied beside it, as a Markdown file's is, with its parts, as
+        // Markdown, at its path with `.md`.
         let dist = site.join("dist");
         let files = [
             MARKER_FILE,
             "README.md",
+            "data/README.md",
             "data/README.test",
             "data/index.html",
             "data/notes.TEST",
             "guide/analysis.html",
+            "guide/analysis.md",
             "guide/analysis.test",
             "index.html",
         ];
         assert_eq!(files_in(&dist), files);
         let read = |path: &str| fs::read_to_string(dist.join(path)).unwrap();
         assert_eq!(read("data/README.test"), data);
+        assert_eq!(read("data/README.md"), "What we have.\n");
+        assert_eq!(
+            read("guide/analysis.md"),
+            "---\ntitle: The analysis\n---\n# Analysis\n\n## Results\n\n[Home](../README.md)\n\n\
+             ```python\nprint(6 * 7)\n```\n\n<p class=\"table\">A table</p>\n"
+        );
         let analysis = read("guide/analysis.html");
         assert!(analysis.starts_with("The analysis\n<h1"), "{analysis}");
         assert!(analysis.contains("<a href=\"/\">Home</a>"), "{analysis}");
@@ -4639,14 +4694,15 @@ mod tests {
         // `destination` adds a file, knowing the path of every file the
         // build writes, and it's noted as the plugin's. The home page's
         // file is among them, copied as it's written, whatever `source`
-        // made of its text. The page `files` added has no file to copy.
+        // made of its text. The page `files` added has no file to copy,
+        // but the Markdown it was added as is written.
         let files = read("files.txt");
         let paths: Vec<_> = files.lines().collect();
-        let first = ["README.md", "added.html", "index.html"];
-        assert_eq!(paths[..3], first, "{files}");
+        let first = ["README.md", "added.html", "added.md", "index.html"];
+        assert_eq!(paths[..4], first, "{files}");
         assert!(paths.contains(&"pagefind/pagefind.js"), "{files}");
         assert!(
-            paths[3..].iter().all(|path| path.starts_with("pagefind/")),
+            paths[4..].iter().all(|path| path.starts_with("pagefind/")),
             "{files}"
         );
         assert_eq!(read("README.md"), "# Home\n\nHello, world.\n");
@@ -4815,30 +4871,30 @@ mod tests {
         let groups = "outline repository search source title type url";
         assert_eq!(
             read("index.html"),
-            format!("home with default.html: breadcrumb children content next {groups}")
+            format!("home with default.html: breadcrumb children content markdown next {groups}")
         );
         assert_eq!(
             read("guide/index.html"),
-            "section with section.html: breadcrumb children content description next \
-             outline previous repository search source title type url"
+            "section with section.html: breadcrumb children content description markdown \
+             next outline previous repository search source title type url"
         );
         assert_eq!(
             read("guide/install.html"),
-            "page with default.html: breadcrumb content outline previous repository search \
-             source title type url"
+            "page with default.html: breadcrumb content markdown outline previous repository \
+             search source title type url"
         );
         // A folder without a README gets no page of its own.
         assert!(!dist.join("api/index.html").exists());
         assert_eq!(
             read("api/reference.html"),
-            "page with default.html: breadcrumb content next outline previous repository \
-             search source title type url"
+            "page with default.html: breadcrumb content markdown next outline previous \
+             repository search source title type url"
         );
         // A 404 page has no content of its own, but a title and a
         // description, from `site.error`, and each group, for its template.
         assert_eq!(
             read(NOT_FOUND_FILE),
-            format!("404 with 404.html: breadcrumb description {groups} = /404.html")
+            format!("404 with 404.html: breadcrumb description markdown {groups} = /404.html")
         );
     }
 
@@ -4966,7 +5022,7 @@ mod tests {
         // and every page's settings.
         let redirect = |from: &str, to: &str| {
             format!(
-                "redirect: author breadcrumb outline redirect repository search source type url \
+                "redirect: author breadcrumb markdown outline redirect repository search source type url \
                  = {from} to {to}, by Site, False"
             )
         };
@@ -5903,8 +5959,10 @@ mod tests {
         };
 
         // The Markdown a plugin gives for a page is made from something
-        // else, so it isn't the page's source, and isn't copied.
+        // else, so it isn't the page's source, but it's written, for the
+        // page to be read as.
         assert_eq!(read("api/modules.html"), "");
+        assert_eq!(read("api/modules.md"), "# Modules\n");
         // A page made from one file says so in its frontmatter, as any
         // page's settings have the last word on what its theme gets.
         assert_eq!(read("api/petstore.html"), "/little/api/pet%20store.yaml");
@@ -5914,15 +5972,19 @@ mod tests {
         let files = [
             MARKER_FILE,
             "README.md",
+            "api/events.md",
             "api/events.yaml",
             "api/logo.svg",
+            "api/modules.md",
             "api/pet store.yaml",
+            "api/petstore.md",
+            "api/shared.md",
             "shared.yaml",
         ];
         assert_eq!(added(), files);
 
-        // With its `source` off, a page has no URL, and the file it names
-        // is left out, if its plugin added it: that's the page's source, as
+        // With its `source` off, a page has no URL, or Markdown, and the
+        // file it names is left out, if its plugin added it: that's the page's source, as
         // the home page's file is its own. The site's own file stays, as
         // any file in the source does, and so do another plugin's, and one
         // no page names.
@@ -6000,19 +6062,26 @@ mod tests {
         build(&site).unwrap();
         let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
 
-        // In its head, as an alternate to the page, for a page written in
-        // Markdown, whose file is copied.
+        // In its head, as an alternate to the page: its own file, for a
+        // page written in Markdown, and for one in another format, what
+        // little writes beside its file.
         let alternate = "<link rel=\"alternate\" type=\"text/markdown\"";
-        let home = read("index.html");
-        let link = format!("{alternate} href=\"/little/README.md\">");
-        assert!(home.contains(&link), "{home}");
-        // A page whose file isn't copied has none, nor has one in another
-        // format, whose file isn't Markdown, nor the 404 page.
-        for page in ["guide.html", "analysis.html", NOT_FOUND_FILE] {
+        for (page, markdown) in [
+            ("index.html", "README.md"),
+            ("analysis.html", "analysis.md"),
+        ] {
+            let html = read(page);
+            let link = format!("{alternate} href=\"/little/{markdown}\">");
+            assert!(html.contains(&link), "{page}: {html}");
+        }
+        assert_eq!(read("analysis.md"), "# Analysis\n");
+        assert!(site.join("dist/analysis.test").is_file());
+        // A page whose `source` is off has none, nor has the 404 page.
+        for page in ["guide.html", NOT_FOUND_FILE] {
             let html = read(page);
             assert!(!html.contains("rel=\"alternate\""), "{page}: {html}");
         }
-        assert!(site.join("dist/analysis.test").is_file());
+        assert!(!site.join("dist/guide.md").exists());
     }
 
     #[test]

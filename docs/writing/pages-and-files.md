@@ -61,15 +61,21 @@ docs/guide/README.md   # → /guide/, and /guide/README.md
 
 A reader, or an AI agent, can then read a page as Markdown, at its URL
 with `.md` at the end, and follow the links between your files as in
-`docs/`. A page in [another format](#pages-and-urls) has its own file
-there, like `/analysis.ipynb`. A page a
-[plugin adds](../plugins/using-plugins.md#pages-and-files) has none, unless
-its plugin gives it one, as [`openapi`](../plugins/openapi.md#its-pages)
-does each OpenAPI document.
+`docs/`.
+
+Every other page can be read as Markdown at the same address. A page in
+[another format](#pages-and-urls) has its own file there, like
+`/analysis.ipynb`, and little writes it as Markdown beside it, at
+`/analysis.md`. A page a
+[plugin adds](../plugins/using-plugins.md#pages-and-files) has no file,
+unless its plugin gives it one, as
+[`openapi`](../plugins/openapi.md#its-pages) does each OpenAPI document,
+but the Markdown its plugin made it from is there, like
+`/mypackage/README.md`.
 
 The file is published whole, with its frontmatter, and what its page
 doesn't show, like a comment. To keep every page's file out of the site,
-set `source.enabled` to `false`, under `page`:
+and its Markdown, set `source.enabled` to `false`, under `page`:
 
 ```yaml
 # little.yml

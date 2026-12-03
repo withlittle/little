@@ -139,7 +139,9 @@ A page it adds has no file of its own, so little copies none
 document, name that file's URL in the page's frontmatter, as
 `source: { url: /api/openapi.yaml }`, and add the file too, unless the
 site publishes it already. A file the hook adds for a page that names it
-is left out if the page's `source` is off, as a page's own file is.
+is left out if the page's `source` is off, as a page's own file is. The
+Markdown the hook gives for a page is written at its path, for
+`page.markdown.url`, unless the page's `source` is off.
 
 A path is relative, with `/` between its parts. None of them is empty, `.`,
 or `..`, and it has no `\` or `:`, which mean something else on Windows. A
@@ -205,6 +207,10 @@ Each `markdown` part is read on its own, so a code block it leaves open
 doesn't swallow the next part. Its footnotes are numbered on from those
 before, and listed at the page's end. Frontmatter, between `---` lines at
 the top of the first part, is the page's.
+
+little writes the parts beside the page's file, too, as Markdown, like
+`analysis.md` beside `analysis.ipynb`, for `page.markdown.url`: each
+`markdown` and `html` part as it is, and each `code` part in a fence.
 
 ## code-blocks
 

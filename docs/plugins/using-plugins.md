@@ -99,7 +99,7 @@ plugins. It has no file in your
 [repository](../getting-started/configuring.md#choosing-the-sites-repository),
 so it has no `page.repository.view.url` or `page.repository.edit.url`,
 and none is [copied beside it](../writing/pages-and-files.md#a-pages-file),
-unless its plugin adds one.
+unless its plugin adds one, though it can be read as Markdown there.
 
 ## Pages in other formats
 

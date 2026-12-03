@@ -45,7 +45,8 @@ follows. It leaves out the
 [404 page](../getting-started/publishing.md#a-404-page),
 [redirects](../writing/pages-and-files.md#redirects), and the files little
 copies, like [images](../writing/pages-and-files.md#images-and-other-files),
-and each [page's own file](../writing/pages-and-files.md#a-pages-file).
+and each [page's own file](../writing/pages-and-files.md#a-pages-file),
+or its Markdown.
 
 `<lastmod>` is when the page
 [last changed](../reference/template-data.md#dates), which little reads

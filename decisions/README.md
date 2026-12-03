@@ -108,3 +108,4 @@ made, and link to each other.
 - [0096 — The built-in theme's footer](0096-the-built-in-themes-footer.md)
 - [0097 — `theme` and `plugins`, beside `site` and `page`](0097-theme-and-plugins-beside-site-and-page.md)
 - [0098 — `site.destination`, a group like `site.source`](0098-site-destination-a-group-like-site-source.md)
+- [0099 — Each page, as Markdown](0099-each-page-as-markdown.md)

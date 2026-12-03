@@ -130,5 +130,5 @@ any of them:
 | `breadcrumb.enabled` | `true` | whether it has [breadcrumbs](../writing/navigation.md#breadcrumbs) |
 | `previous.enabled`, `next.enabled` | `true` | whether it links to the [pages before and after it](../writing/navigation.md#previous-and-next-pages) |
 | `repository.view.enabled`, `repository.edit.enabled` | `true` | whether it links to where [its file](../getting-started/configuring.md#choosing-the-sites-repository) is viewed, and edited, in the site's repository |
-| `source.enabled` | `true` | whether [its file](../writing/pages-and-files.md#a-pages-file) is copied beside it |
+| `source.enabled` | `true` | whether [its file](../writing/pages-and-files.md#a-pages-file) is copied beside it, and it can be read as Markdown |
 | `search.enabled` | `false` under a URL in `site.search.exclude`, else `true` | whether [search](../writing/search.md#leaving-pages-out) indexes it |

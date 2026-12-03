@@ -126,10 +126,9 @@
   {%- if site.generator.enabled %}
   <meta name="generator" content="{{ site.generator.name }} {{ site.generator.version }}">
   {%- endif %}
-  {# page.source.url is the page's own file, copied beside it: for a page
-     written in Markdown, the page as Markdown, for whatever reads that
-     better than HTML. #}
-  {% if page.source.url and page.source.url is endingwith(".md") %}<link rel="alternate" type="text/markdown" href="{{ page.source.url }}">{% endif %}
+  {# page.markdown.url is the page, as Markdown: its own file, or what
+     little writes beside it. A page whose `source` is off has none. #}
+  {% if page.markdown.url %}<link rel="alternate" type="text/markdown" href="{{ page.markdown.url }}">{% endif %}
   {#- The site's icon, which a browser shows in the page's tab: `site.icon`,
       a group, of its `url`, from the root of the site or a whole address,
       as the logo's is, and its `type`, if the site says what it is. #}

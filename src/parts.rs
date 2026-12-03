@@ -64,6 +64,35 @@ pub fn parse_parts(
     })
 }
 
+/// `parts`, as one Markdown document, for a page to be read as: its
+/// Markdown as it is, with the frontmatter at the top of the first, its
+/// HTML raw, and its code in fences, each longer than any run of backticks
+/// in the code, with a blank line between parts.
+pub fn markdown(parts: &[Part]) -> String {
+    let mut document = String::new();
+    for part in parts {
+        if !document.is_empty() {
+            document.push('\n');
+        }
+        match part {
+            Part::Markdown(markdown) => document.push_str(markdown.trim_end()),
+            Part::Html(html) => document.push_str(html.trim_end()),
+            Part::Code(Code { language, text }) => {
+                let longest = (text.split(|c| c != '`').map(str::len).max()).unwrap_or(0);
+                let fence = "`".repeat(longest.max(2) + 1);
+                let end = if text.is_empty() || text.ends_with('\n') {
+                    ""
+                } else {
+                    "\n"
+                };
+                document.push_str(&format!("{fence}{language}\n{text}{end}{fence}"));
+            }
+        }
+        document.push('\n');
+    }
+    document
+}
+
 /// The tree of a page, which its parts are added to, in order.
 struct Page<'a> {
     arena: &'a Arena<'a>,
@@ -216,6 +245,31 @@ mod tests {
             )
         );
         assert_eq!(html(Vec::new()), "");
+    }
+
+    #[test]
+    fn parts_are_one_markdown_document() {
+        let parts = vec![
+            markdown("---\ntitle: Analysis\n---\n# Analysis\n\n"),
+            code("python", "print(1)"),
+            code("output", "1\n"),
+            Part::Html("<table></table>\n\n".to_string()),
+            code("", ""),
+            // A fence longer than the code's own.
+            code("markdown", "````\n```python\n```\n````\n"),
+            markdown("The end."),
+        ];
+        assert_eq!(
+            super::markdown(&parts),
+            "---\ntitle: Analysis\n---\n# Analysis\n\n\
+             ```python\nprint(1)\n```\n\n\
+             ```output\n1\n```\n\n\
+             <table></table>\n\n\
+             ```\n```\n\n\
+             `````markdown\n````\n```python\n```\n````\n`````\n\n\
+             The end.\n"
+        );
+        assert_eq!(super::markdown(&[]), "");
     }
 
     #[test]
