@@ -46,7 +46,7 @@ install little without Rust.
   [Jupyter notebooks](plugins/jupyter.ipynb),
   [AsciiDoc](plugins/asciidoc.adoc), [Org mode](plugins/org-mode.org), and
   [reStructuredText](plugins/restructuredtext.rst), and write a
-  [sitemap](plugins/sitemap.md).
+  [sitemap](plugins/sitemap.md) and an [`llms.txt`](plugins/llms-txt.md).
 
 ## This manual
 

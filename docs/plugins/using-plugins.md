@@ -60,6 +60,7 @@ little's own plugins add:
 - pages from [Jupyter notebooks](jupyter.ipynb), [AsciiDoc](asciidoc.adoc),
   [Org mode](org-mode.org), or [reStructuredText](restructuredtext.rst)
 - a [sitemap](sitemap.md) of your site's pages, for search engines
+- an [`llms.txt`](llms-txt.md) of them, for AI agents
 
 Each one's page gives the URL of its `.wasm` file. Its releases, among
 [little's](https://github.com/withlittle/little/releases), list what
@@ -99,7 +100,7 @@ plugins. It has no file in your
 [repository](../getting-started/configuring.md#choosing-the-sites-repository),
 so it has no `page.repository.view.url` or `page.repository.edit.url`,
 and none is [copied beside it](../writing/pages-and-files.md#a-pages-file),
-unless its plugin adds one.
+unless its plugin adds one, though it can be read as Markdown there.
 
 ## Pages in other formats
 

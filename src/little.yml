@@ -181,7 +181,9 @@ page:
 
   # The page's file, like `guide/install.md`, copied to the site as it's
   # written, beside the page, with its `url` for the theme to link to. A page
-  # a plugin adds has no file, so it has none.
+  # a plugin adds has no file, so it has none. Each page can be read as
+  # Markdown, too, at its file's path with `.md`, which the theme gets as
+  # `markdown.url`: `enabled: false` leaves that out as well.
   source:
     enabled: true
 

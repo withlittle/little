@@ -332,20 +332,22 @@ any of your own, like `released`, for the theme to show. little sets its
 
 `page.source.url` is where little copies
 [the page's file](../writing/pages-and-files.md#a-pages-file), for a theme
-to link to. For a page written in Markdown, that's the page as Markdown,
-which the built-in theme offers in its `<head>`, for whatever reads it
-better than HTML:
+to link to. A page in another format has its own file, like a notebook's
+`.ipynb`, or the OpenAPI document a page is made from.
+
+`page.markdown.url` is where the page is as Markdown, whatever it's
+written in, which the built-in theme offers in its `<head>`, for whatever
+reads it better than HTML:
 
 ```html
-{% if page.source.url and page.source.url is endingwith(".md") %}
-<link rel="alternate" type="text/markdown" href="{{ page.source.url }}">
+{% if page.markdown.url %}
+<link rel="alternate" type="text/markdown" href="{{ page.markdown.url }}">
 {% endif %}
 ```
 
-Test for it first: the 404 page has none, nor has a redirect, a page whose
-`source` is off, or most pages a plugin adds. A page in another format has
-its own file, like a notebook's `.ipynb`, or the OpenAPI document a page is
-made from. The URL already has the path of the site's `url`.
+Test for each first: the 404 page has neither, nor has a redirect, or a
+page whose `source` is off, and most pages a plugin adds have no
+`page.source.url`. Each URL already has the path of the site's `url`.
 
 ## When a page last changed
 
