@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Each job only reads the repository.
+permissions:
+  contents: read
+
 # Cancel superseded runs on the same ref to save CI time.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
