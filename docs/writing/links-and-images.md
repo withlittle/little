@@ -20,6 +20,9 @@ whatever URL its page is served at, so here the image is
 `guide/usage.md`. The same links work in the site and wherever else your
 Markdown is read, like in your repository.
 
+To open links to other sites in a new tab, use the
+[`attributes`](../plugins/attributes.md) plugin.
+
 ## Links to pages' files
 
 A link to a page's file leads to the page: `usage.md#options` leads to

@@ -11,7 +11,9 @@
   [0064](./0064-a-plugin-for-gos-doc-comments.md), which adds `godoc`,
   and by [0069](./0069-a-plugin-for-openapi.md), which adds `openapi`,
   and by [0090](./0090-a-plugin-for-sitemaps.md), which adds `sitemap`,
-  and by [0100](./0100-a-plugin-for-llms-txt.md), which adds `llmstxt`
+  and by [0100](./0100-a-plugin-for-llms-txt.md), which adds `llmstxt`,
+  and by [0102](./0102-a-plugin-for-attributes.md), which adds
+  `attributes`
 - Date: 2026-10-17
 
 ## Context

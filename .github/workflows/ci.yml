@@ -29,7 +29,7 @@ jobs:
       # Each in plugins/, in its own workspace: the libraries the plugins
       # share, built natively, and the plugins, built for wasm32-wasip2.
       LIBRARIES: api_reference markup
-      PLUGINS: pydoc rustdoc jsdoc godoc openapi jupyter asciidoc orgmode restructuredtext sitemap llmstxt
+      PLUGINS: pydoc rustdoc jsdoc godoc openapi jupyter asciidoc orgmode restructuredtext sitemap llmstxt attributes
     steps:
       - name: Checkout
         uses: actions/checkout@v7

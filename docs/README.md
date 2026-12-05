@@ -45,8 +45,9 @@ install little without Rust.
   [Go](plugins/godoc.md), and [OpenAPI](plugins/openapi.md), read
   [Jupyter notebooks](plugins/jupyter.ipynb),
   [AsciiDoc](plugins/asciidoc.adoc), [Org mode](plugins/org-mode.org), and
-  [reStructuredText](plugins/restructuredtext.rst), and write a
-  [sitemap](plugins/sitemap.md) and an [`llms.txt`](plugins/llms-txt.md).
+  [reStructuredText](plugins/restructuredtext.rst), write a
+  [sitemap](plugins/sitemap.md) and an [`llms.txt`](plugins/llms-txt.md),
+  and add [attributes](plugins/attributes.md) to a page's elements.
 
 ## This manual
 

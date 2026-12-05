@@ -4,7 +4,9 @@
   [0090](./0090-a-plugin-for-sitemaps.md), which lists "Sitemap",
   `sitemap.md`, after "Writing plugins", before the pages on formats, and
   by [0100](./0100-a-plugin-for-llms-txt.md), which lists "llms.txt",
-  `llms-txt.md`, after it
+  `llms-txt.md`, after it, and by
+  [0102](./0102-a-plugin-for-attributes.md), which lists "Attributes",
+  `attributes.md`, after that
 - Date: 2026-11-07
 - Amends: [0047](./0047-naming-api-reference-plugins.md),
   [0060](./0060-other-formats-in-plugins.md)

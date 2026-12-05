@@ -111,3 +111,4 @@ made, and link to each other.
 - [0099 — Each page, as Markdown](0099-each-page-as-markdown.md)
 - [0100 — A plugin for `llms.txt`](0100-a-plugin-for-llms-txt.md)
 - [0101 — Diagrams in the built-in theme's colours](0101-diagrams-in-the-built-in-themes-colours.md)
+- [0102 — A plugin for attributes](0102-a-plugin-for-attributes.md)
