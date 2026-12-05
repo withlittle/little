@@ -242,6 +242,9 @@ componentize-py -d plugin.wit -d links.wit -w my:links/links componentize app -o
   `sitemap` and `llmstxt` note each page with the
   [`page`](../reference/plugin-hooks.md#page) hook, for the file each adds
   with [`destination`](../reference/plugin-hooks.md#destination).
+  [`attributes`](attributes.md) does what this page's plugin does, for any
+  element and attribute, with the
+  [`html`](../reference/plugin-hooks.md#html) hook.
 - A hook little adds raises the last number of `little:plugin`'s version,
   as `formats` made it 0.2.1, so a plugin built for 0.2.0 keeps working. A
   change that breaks plugins would make it 0.3.0, and each plugin would
