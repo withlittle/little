@@ -20,7 +20,9 @@
   description of each page without its own, and by
   [0086](./0086-the-built-in-themes-design-system.md), which builds its
   look from a system of tokens, whose settings a site sets, and has alerts
-  and code in colours of its own
+  and code in colours of its own, and by
+  [0101](./0101-diagrams-in-the-built-in-themes-colours.md), which shows
+  five types of diagram in the theme's colours, without a card
 - Date: 2026-10-10
 - Amends: [0023](./0023-highlighting-code.md),
   [0024](./0024-jupyter-notebooks.md)

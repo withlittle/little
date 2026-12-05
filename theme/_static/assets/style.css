@@ -174,8 +174,8 @@
     --syntax-deleted-bg: light-dark(oklch(0.95 0.03 25), oklch(0.32 0.08 25));
 
     --color-mark: light-dark(oklch(0.93 0.11 98), oklch(0.44 0.09 98));
-    /* A diagram is drawn for a light page, so it sits on a light card in
-       dark mode. */
+    /* A diagram that isn't in the theme's colours is drawn for a light
+       page, so it sits on a light card in dark mode. */
     --color-diagram-bg: light-dark(transparent, var(--gray-100));
   }
 
@@ -1420,6 +1420,122 @@
     padding: var(--space-4);
     border-radius: var(--radius-lg);
     background-color: var(--color-diagram-bg) !important;
+  }
+
+  /* The types of diagram most docs draw are in the theme's colours, so they
+     follow its primary and turn dark with the page. Each diagram's own
+     styles are outside the layers, and some of its colours are on its
+     elements, so only !important overrides them; a colour its author gives
+     a node, with `style` or `classDef`, is !important on the node, and still
+     wins. The template names a Mermaid theme the site chooses on <html>,
+     and these stand back for it. */
+  :root:not([data-mermaid-theme]) .content svg[id^="mermaid-"]:is(
+    [aria-roledescription="flowchart-v2"],
+    [aria-roledescription="sequence"],
+    [aria-roledescription="classDiagram"],
+    [aria-roledescription="stateDiagram"],
+    [aria-roledescription="er"]
+  ) {
+    --diagram-bg: var(--color-bg);
+    --diagram-node: var(--color-bg-subtle);
+    --diagram-group: var(--color-bg-muted);
+    --diagram-border: var(--color-border-strong);
+    --diagram-line: var(--color-text-muted);
+    --diagram-text: var(--color-text);
+    --diagram-note: var(--color-mark);
+
+    background-color: transparent !important;
+
+    /* Text: an SVG's, and a label's, which is HTML. A class diagram's note
+       keeps Mermaid's text, as its yellow is on the note itself. */
+    :is(text, tspan) {
+      fill: var(--diagram-text) !important;
+    }
+    :is(.label, .nodeLabel, .edgeLabel, .cluster-label span):not(
+      [aria-roledescription="classDiagram"] .noteLabel,
+      [aria-roledescription="classDiagram"] .noteLabel *
+    ) {
+      color: var(--diagram-text) !important;
+    }
+
+    /* Boxes: a node, a participant, an entity, and a loop's label. */
+    .node :is(rect, circle, ellipse, polygon, path),
+    :is(rect.actor, .actor-man, .actor-man circle, .labelBox, .entityBox) {
+      fill: var(--diagram-node) !important;
+      stroke: var(--diagram-border) !important;
+    }
+    .actor-man {
+      stroke: var(--diagram-line) !important;
+    }
+    :is(.activation0, .activation1, .activation2) {
+      fill: var(--diagram-group) !important;
+      stroke: var(--diagram-border) !important;
+    }
+
+    /* Groups: a subgraph, a namespace, and a state with states in it. */
+    :is(.cluster, .statediagram-cluster) rect {
+      fill: var(--diagram-group) !important;
+      stroke: var(--diagram-border) !important;
+    }
+    .statediagram-cluster rect.inner {
+      fill: var(--diagram-bg) !important;
+    }
+
+    /* Notes, in the colour of marked text. */
+    :is(.note, .state-note),
+    .statediagram-note :is(rect, path) {
+      fill: var(--diagram-note) !important;
+      stroke: var(--diagram-border) !important;
+    }
+
+    /* Lines, and what they start and end with. */
+    :is(.flowchart-link, .relation, .transition, .relationshipLine, .actor-line, .messageLine0, .messageLine1, .loopLine, .divider) {
+      stroke: var(--diagram-line) !important;
+    }
+    .marker,
+    [id*="-barbEnd"] path,
+    &[aria-roledescription="sequence"] marker path {
+      fill: var(--diagram-line) !important;
+      stroke: var(--diagram-line) !important;
+    }
+    .marker:is(.extension, .aggregation),
+    &[aria-roledescription="er"] .marker,
+    &[aria-roledescription="sequence"] marker[id*="stick"] path {
+      fill: none !important;
+    }
+    .marker.lollipop,
+    &[aria-roledescription="er"] .marker circle {
+      fill: var(--diagram-bg) !important;
+    }
+    .node :is(circle.state-start, .fork-join) {
+      fill: var(--diagram-line) !important;
+      stroke: var(--diagram-line) !important;
+    }
+    /* A state diagram's end: a ring, around a dot. */
+    &[aria-roledescription="stateDiagram"] .node.default[id*="_end-"] .outer-path {
+      path {
+        stroke: var(--diagram-line) !important;
+      }
+      g path {
+        fill: var(--diagram-line) !important;
+      }
+    }
+
+    /* A message's number is on a disc the colour of its line. */
+    [id$="-sequencenumber"] {
+      fill: var(--diagram-line) !important;
+    }
+    :is(.sequenceNumber, .sequenceNumber > tspan) {
+      fill: var(--diagram-bg) !important;
+    }
+
+    /* A line's label hides the line behind it. */
+    :is(.edgeLabel, .edgeLabel p, .edgeLabel .label span, .labelBkg) {
+      background-color: var(--diagram-bg) !important;
+    }
+    .edgeLabel rect {
+      fill: var(--diagram-bg) !important;
+    }
   }
 
   /* The 404 page. */

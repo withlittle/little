@@ -72,8 +72,12 @@
 <!doctype html>
 {#- The site's language and territory, which little gives every site, like
     en-US: the language alone, on a site that leaves its territory blank.
-    Search indexes each page by it, so it's the site's on every page. #}
-<html lang="{{ site.language }}{% if site.territory %}-{{ site.territory }}{% endif %}">
+    Search indexes each page by it, so it's the site's on every page. A
+    site that chooses one of Mermaid's themes for its diagrams, in
+    theme.mermaid.theme, has it named here, so the stylesheet leaves its
+    diagrams in that theme's colours, not this theme's. #}
+{%- set mermaid_theme = theme.mermaid.theme if theme.mermaid else none %}
+<html lang="{{ site.language }}{% if site.territory %}-{{ site.territory }}{% endif %}"{% if mermaid_theme %} data-mermaid-theme="{{ mermaid_theme }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

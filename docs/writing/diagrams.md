@@ -71,7 +71,14 @@ site:
 [Mermaid's own config](https://mermaid.js.org/config/schema-docs/config.html),
 the settings you'd pass to `mermaid.initialize()`, in Mermaid's own names.
 Each diagram little draws starts from it. little and the built-in theme set
-none, so diagrams have Mermaid's default look.
+none, so diagrams are drawn in Mermaid's default look.
+
+The built-in theme shows flowcharts, and sequence, class, state, and ER
+diagrams, in its own colours, so they follow
+[`theme.colors`](../getting-started/configuring.md#the-built-in-themes-settings)
+and turn dark in dark mode. A colour you give a node, with `style` or
+`classDef`, stays as you wrote it. Once you set Mermaid's `theme`, the
+built-in theme leaves every diagram in that theme's colours.
 
 To give diagrams your colours, start from Mermaid's `base` theme, and
 [set its variables](https://mermaid.js.org/config/theming.html):
@@ -101,11 +108,12 @@ theme:
 - A gantt chart is drawn 800 pixels wide. A theme with a wider page can set
   `gantt: { useWidth: 1000 }`.
 - A diagram's own config goes over it, like `%%{init: {"theme": "dark"}}%%`
-  on its first line.
+  on its first line. In the built-in theme, that changes a diagram's
+  colours only on a site that sets Mermaid's `theme`.
 
-Each diagram is drawn in one look, so it doesn't turn dark in dark mode.
-The built-in theme shows each on a light card there, and a dark theme can
-set `mermaid: { theme: dark }`.
+Each diagram is drawn in one look, so one in Mermaid's colours doesn't turn
+dark in dark mode. The built-in theme shows each on a light card there, and
+a dark theme can set `mermaid: { theme: dark }`.
 
 With [`markdown.mermaid: false`](#choosing-how-diagrams-are-drawn), the
 theme's script draws diagrams, and can read these settings as
