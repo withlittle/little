@@ -42,7 +42,8 @@ jobs:
           # For the jupyter, asciidoc, orgmode, and restructuredtext plugins,
           # which read the pages written in their formats, and the sitemap
           # and llmstxt plugins, which write the manual's sitemap and
-          # llms.txt.
+          # llms.txt, and the attributes plugin, which opens its links to
+          # other sites in a new tab.
           targets: wasm32-wasip2
 
       - name: Cache cargo build artifacts
@@ -56,11 +57,12 @@ jobs:
             plugins/restructuredtext
             plugins/sitemap
             plugins/llmstxt
+            plugins/attributes
 
       # Each into its own target/, where little.yml looks for it.
       - name: Build the plugins
         run: |
-          for p in jupyter asciidoc orgmode restructuredtext sitemap llmstxt; do
+          for p in jupyter asciidoc orgmode restructuredtext sitemap llmstxt attributes; do
             cargo build --release --locked --target wasm32-wasip2 --manifest-path plugins/$p/Cargo.toml
           done
 
