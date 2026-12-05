@@ -71,8 +71,9 @@ the stylesheet has no colours without them. Its
 is in cascade layers, so CSS outside a layer wins over it, however specific
 its selectors. Yours can't override the few declarations it marks
 `!important`: those for Pagefind's search button on a narrow screen, a
-diagram's background, which `--color-diagram-bg` sets, and what print
-hides.
+diagram's background, which `--color-diagram-bg` sets, the
+[colours of its diagrams](../writing/diagrams.md#choosing-how-diagrams-look),
+which the `--diagram-*` properties on each set, and what print hides.
 
 Its colours, sizes, and spaces are custom properties, in three tiers, so
 setting one changes it everywhere:

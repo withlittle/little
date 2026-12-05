@@ -92,6 +92,15 @@ your CSS: give diagrams your theme's colours and font with
 [`theme.mermaid`](../writing/diagrams.md#choosing-how-diagrams-look) in its
 `little.yml` instead.
 
+CSS can still change a diagram's colours, with `!important`, in a
+[cascade layer](https://developer.mozilla.org/en-US/docs/Web/CSS/@layer),
+where it outweighs a diagram's own styles, but not a colour its author gave
+a node. Each `<svg>` names its type in `aria-roledescription`, like
+`flowchart-v2` or `sequence`, and each type has classes of its own. The
+built-in theme's
+[stylesheet](https://github.com/withlittle/little/blob/main/theme/_static/assets/style.css)
+gives five types its colours this way, unless `theme.mermaid.theme` is set.
+
 A diagram is as wide as it's drawn, but no wider than the page. The
 built-in theme centres each with
 `svg[id^="mermaid-"] { display: block; margin: var(--space-6) auto; }`.

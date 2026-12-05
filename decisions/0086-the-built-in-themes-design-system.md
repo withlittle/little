@@ -4,7 +4,9 @@
   which makes a site's logo and its icon settings, and by
   [0096](./0096-the-built-in-themes-footer.md), which gives the footer a
   site's copyright notice and its links, with the links under
-  `site.theme`, beside the look
+  `site.theme`, beside the look, and by
+  [0101](./0101-diagrams-in-the-built-in-themes-colours.md), which gives
+  five types of diagram the theme's colours
 - Date: 2026-11-23
 - Amends: [0033](./0033-the-built-in-themes-design.md),
   [0038](./0038-the-built-in-themes-page-and-tables.md),

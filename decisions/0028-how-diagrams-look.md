@@ -4,7 +4,9 @@
   [0080](./0080-settings-in-groups-under-site-and-page.md), which moves
   `mermaid` to `site.theme.mermaid`, and by
   [0081](./0081-mermaid-12s-look.md), which makes Mermaid 12's look the
-  default
+  default, and by
+  [0101](./0101-diagrams-in-the-built-in-themes-colours.md), under which
+  the built-in theme's CSS gives five types of diagram its colours
 - Date: 2026-10-06
 - Amends: [0027](./0027-drawing-mermaid-diagrams.md)
 
