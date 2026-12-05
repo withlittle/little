@@ -1,0 +1,26 @@
+[package]
+name = "little-attributes"
+version = "0.1.0"
+edition = "2024"
+description = "A plugin for little that adds attributes to the elements a CSS selector matches"
+license = "MIT"
+publish = false
+
+# A WebAssembly component, built for wasm32-wasip2.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+lol_html = "3.0.3"
+serde = { version = "1.0.229", features = ["derive"] }
+# Keeps the order of a rule's attributes, as little gives them.
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+wit-bindgen = "0.63"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+# Its own workspace, apart from little's.
+[workspace]
