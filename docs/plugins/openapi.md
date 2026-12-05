@@ -6,7 +6,7 @@ description: Add a page for each OpenAPI document, with its operations and schem
 # OpenAPI
 
 `openapi`, one of
-[little's own plugins](using-plugins.md#littles-own-plugins), adds the
+[little's own plugins](littles-own-plugins.md), adds the
 reference of an HTTP API to your site: a
 [page](using-plugins.md#pages-and-files) for each
 [OpenAPI](https://www.openapis.org) document, 3.0, 3.1, or 3.2, in JSON or

@@ -5,7 +5,7 @@ description: Write an llms.txt of your site's pages, each as Markdown, for AI ag
 
 # llms.txt
 
-`llmstxt`, one of [little's own plugins](using-plugins.md#littles-own-plugins),
+`llmstxt`, one of [little's own plugins](littles-own-plugins.md),
 writes an [`llms.txt`](https://llmstxt.org/) at the root of your site, for
 AI agents: a link to each page,
 [as Markdown](../writing/pages-and-files.md#a-pages-file). Name it in your

@@ -5,7 +5,7 @@ description: Write a sitemap.xml of your site's pages, for search engines, with 
 
 # Sitemap
 
-`sitemap`, one of [little's own plugins](using-plugins.md#littles-own-plugins),
+`sitemap`, one of [little's own plugins](littles-own-plugins.md),
 writes a `sitemap.xml` at the root of your site, for search engines: the
 address of each page, and when it last changed. Name it in your site's
 [`plugins`](using-plugins.md#naming-a-plugin), and set the site's

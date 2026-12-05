@@ -5,7 +5,7 @@ description: Add a page for each package of a Go module, from their doc comments
 
 # Go docs
 
-`godoc`, one of [little's own plugins](using-plugins.md#littles-own-plugins),
+`godoc`, one of [little's own plugins](littles-own-plugins.md),
 adds an API reference to your site: a
 [page](using-plugins.md#pages-and-files) for each package of a Go module,
 from their doc comments, as `go doc` and [pkg.go.dev](https://pkg.go.dev)

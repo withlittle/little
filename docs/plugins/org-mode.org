@@ -2,7 +2,7 @@
 #+DESCRIPTION: Build each Org mode file into a page, without Emacs, with the orgmode plugin.
 #+OPTIONS: ^:{}
 
-=orgmode=, one of [[file:using-plugins.md::#littles-own-plugins][little's own plugins]], makes each [[https://orgmode.org][Org mode]] file in =docs/=, =.org=, a [[file:using-plugins.md::#pages-in-other-formats][page]], without Emacs, and without exporting it first.
+=orgmode=, one of [[file:littles-own-plugins.md][little's own plugins]], makes each [[https://orgmode.org][Org mode]] file in =docs/=, =.org=, a [[file:using-plugins.md::#pages-in-other-formats][page]], without Emacs, and without exporting it first.
 Name it in your site's [[file:using-plugins.md::#naming-a-plugin][=plugins=]]:
 
 #+BEGIN_SRC yaml

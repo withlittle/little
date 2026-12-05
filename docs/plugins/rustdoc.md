@@ -6,7 +6,7 @@ description: Add a page for a Rust crate and each of its modules, from their doc
 # Rust docs
 
 `rustdoc`, one of
-[little's own plugins](using-plugins.md#littles-own-plugins), adds an API
+[little's own plugins](littles-own-plugins.md), adds an API
 reference to your site: a [page](using-plugins.md#pages-and-files) for a
 Rust crate and each of its modules, from their doc comments. It's named for
 Rust's own [rustdoc](https://doc.rust-lang.org/rustdoc/), but doesn't run
