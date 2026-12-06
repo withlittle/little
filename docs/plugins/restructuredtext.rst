@@ -5,7 +5,7 @@ reStructuredText
 .. meta::
    :description: Build each reStructuredText file into a page, without docutils, Sphinx, or Python, with the restructuredtext plugin.
 
-``restructuredtext``, one of `little's own plugins <using-plugins.md#littles-own-plugins>`__, makes each `reStructuredText <https://docutils.sourceforge.io/rst.html>`__ file in ``docs/``, ``.rst``, a `page <using-plugins.md#pages-in-other-formats>`__, without docutils, Sphinx, or Python.
+``restructuredtext``, one of `little's own plugins <littles-own-plugins.md>`__, makes each `reStructuredText <https://docutils.sourceforge.io/rst.html>`__ file in ``docs/``, ``.rst``, a `page <using-plugins.md#pages-in-other-formats>`__, without docutils, Sphinx, or Python.
 Name it in your site's `plugins <using-plugins.md#naming-a-plugin>`__:
 
 .. code:: yaml

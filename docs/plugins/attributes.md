@@ -5,7 +5,7 @@ description: Add attributes to the elements a CSS selector matches, like target=
 
 # Attributes
 
-`attributes`, one of [little's own plugins](using-plugins.md#littles-own-plugins),
+`attributes`, one of [little's own plugins](littles-own-plugins.md),
 adds attributes to the elements of each page that a CSS selector matches.
 Name it in your site's [`plugins`](using-plugins.md#naming-a-plugin), with
 its `rules`. This one opens each link to another site in a new tab:

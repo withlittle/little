@@ -19,7 +19,7 @@ plugins:
 
 little calls each plugin's [hooks](../reference/plugin-hooks.md) as the
 build reaches each step, in a [sandbox](#the-sandbox). Use
-[little's own plugins](#littles-own-plugins), or
+[little's own plugins](littles-own-plugins.md), or
 [write your own](writing-plugins.md), like one that opens links to other
 sites in a new tab.
 
@@ -48,29 +48,6 @@ too, which run first. Your site's `little.yml` has the last word, plugin by
 plugin and setting by setting, so it can change a setting of its theme's
 plugin, which keeps its place, or turn one off, with `enabled: false`. A
 page can't change plugins or their settings in its frontmatter.
-
-## little's own plugins
-
-little's own plugins add:
-
-- an API reference, from [Python's docstrings](pydoc.md),
-  [Rust's doc comments](rustdoc.md), [JavaScript's](jsdoc.md), or
-  [Go's](godoc.md)
-- the reference of an [HTTP API](openapi.md), from its OpenAPI document
-- pages from [Jupyter notebooks](jupyter.ipynb), [AsciiDoc](asciidoc.adoc),
-  [Org mode](org-mode.org), or [reStructuredText](restructuredtext.rst)
-- a [sitemap](sitemap.md) of your site's pages, for search engines
-- an [`llms.txt`](llms-txt.md) of them, for AI agents
-- [attributes](attributes.md) to the elements a CSS selector matches, like
-  `target="_blank"` to each link to another site
-
-Each one's page gives the URL of its `.wasm` file. Its releases, among
-[little's](https://github.com/withlittle/little/releases), list what
-changed in each version, and the version of little's
-[hooks](../reference/plugin-hooks.md) it's built for. Each carries a
-`THIRD-PARTY-NOTICES.md`, with the licences of the crates it's built from.
-To build one yourself, see its README, in
-[`plugins/`](https://github.com/withlittle/little/tree/main/plugins).
 
 ## Code blocks
 

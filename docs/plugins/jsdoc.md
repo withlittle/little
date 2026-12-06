@@ -5,7 +5,7 @@ description: Add a page for a JavaScript or TypeScript package and each of its m
 
 # JavaScript docs
 
-`jsdoc`, one of [little's own plugins](using-plugins.md#littles-own-plugins),
+`jsdoc`, one of [little's own plugins](littles-own-plugins.md),
 adds an API reference to your site: a
 [page](using-plugins.md#pages-and-files) for a JavaScript or TypeScript
 package and each of its modules, from their doc comments, `/** ... */`. It's

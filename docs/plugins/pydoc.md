@@ -5,7 +5,7 @@ description: Add a page for each module of a Python package, from its docstrings
 
 # Python docs
 
-`pydoc`, one of [little's own plugins](using-plugins.md#littles-own-plugins),
+`pydoc`, one of [little's own plugins](littles-own-plugins.md),
 adds an API reference to your site: a
 [page](using-plugins.md#pages-and-files) for each module and package of a
 Python package, from its docstrings, in NumPy's, Google's, or Sphinx's
