@@ -6,7 +6,12 @@
   gives a 404 page a `title` and `description`, from `site.error`, and
   `page`'s settings, and by [0083](./0083-redirects-from-old-urls.md),
   which adds a type of page, `redirect`, whose template is
-  `redirect.html`, with no fallback
+  `redirect.html`, with no fallback, and by
+  [0103](./0103-a-pages-templates-in-theme-templates.md), which lists
+  each type's templates in `theme.templates.types`, and a URL's and a
+  plugin's beside them, so a theme needs `default.html` only where a list
+  names it, and a page from the source with none of its templates stops
+  the build
 - Date: 2026-09-27
 
 ## Context

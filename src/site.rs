@@ -96,6 +96,10 @@ struct Page {
     origin: String,
     /// Whether a plugin adds it, so it has no file in the site's repository.
     added: bool,
+    /// The plugin that made it, if one did: the one that adds its file, or
+    /// else the one whose `formats` hook reads it. `theme.templates.plugins`
+    /// lists templates by its name.
+    plugin: Option<String>,
     /// When its file was added to the site's repository, and when it last
     /// changed there, if git says.
     dates: Option<git::Dates>,
@@ -879,7 +883,7 @@ fn build_after(
     // Every version is in the one theme, which writes redirects or doesn't.
     let redirects = &config.redirects;
     let writes_redirects =
-        (sources.first()).is_some_and(|source| source.theme.renders(PageType::Redirect));
+        (sources.first()).is_some_and(|source| source.theme.for_type(PageType::Redirect).is_some());
     let mut redirected = vec![false; redirects.len()];
     let mut ready = Vec::new();
     for (source, &version) in sources.into_iter().zip(&versions) {
@@ -895,8 +899,8 @@ fn build_after(
         built.warnings.push(Warning {
             kind: "theme(s) with no template for the site's redirects",
             message: format!(
-                "`site.redirects` lists {} redirect(s), but the theme has no \
-                 _templates/redirect.html to write them with, so none is written",
+                "`site.redirects` lists {} redirect(s), but the theme has none of the templates \
+                 `theme.templates.types.redirect` lists to write them with, so none is written",
                 redirects.len()
             ),
         });
@@ -1169,7 +1173,7 @@ fn read_source(
         }
     }
 
-    let theme = Theme::load(theme, &place.url)?;
+    let theme = Theme::load(theme, &place.url, &config.templates)?;
     let in_repo = match (&config.repo, &checkout) {
         (None, _) => None,
         (Some(repo), None) => folder_in_repo(source_dir, site_dir)?.map(|folder| InRepo {
@@ -1273,9 +1277,13 @@ fn read_source(
                 tracked => dates.get(&format!("{tracked}/{file}")),
             }
         });
+        let plugin = (added_by.get(&slashed(&rel)).map(String::as_str))
+            .or_else(|| plugins.reader(rel.extension()?.to_str()?))
+            .map(str::to_string);
         let every_page = &config.page;
         let destination = &place.destination;
         let mut page = page_from(rel, origin, added, rendered, every_page, destination)?;
+        page.plugin = plugin;
         page.dates = dated.copied();
         // The file a page is read from is its source, which is copied to
         // the same path in the site, as any other file in the source is. A
@@ -1485,7 +1493,7 @@ fn finish(
 
     // The theme owns 100% of the markup; little only hands it structured
     // data, which plugins can change, then change what the theme makes of it.
-    let mut render = |page_type: PageType, page: Mapping, url: &str, on: &str, path: &Path| {
+    let mut render = |template: &str, page: Mapping, url: &str, on: &str, path: &Path| {
         let page = plugins.page(on, page);
         // Search indexes the page's own content and title, as plugins leave
         // them, not the theme's markup around it; its `search.enabled`, as
@@ -1501,13 +1509,13 @@ fn finish(
         let searched = (text("title"), text("content"), listed);
         let nav = pruned.as_ref().map(|pruned| pruned.at(url));
         let mut from = shared.clone();
-        (page_type, url, &nav, &page).hash(&mut from);
+        (template, url, &nav, &page).hash(&mut from);
         let from = from.finish();
         let written = (rendered.zip(path.strip_prefix(&root).ok()))
             .and_then(|(last, in_root)| last.files.get(in_root))
             .filter(|wrote| wrote.from == from && path.is_file());
         if let Some(wrote) = written {
-            return Ok(Some((None, wrote.clone(), searched)));
+            return Ok((None, wrote.clone(), searched));
         }
         let site = match (&pruned, nav) {
             (Some(pruned), Some(nav)) => pruned.site(nav),
@@ -1519,12 +1527,9 @@ fn finish(
             theme => theme_value.clone(),
             plugins => plugins_value.clone(),
         };
-        let html = theme.render(page_type, ctx)?;
-        let html = html.map(|html| plugins.html(url, on, html));
-        anyhow::Ok(html.map(|html| {
-            let lang = search::lang(&html);
-            (Some(html), Wrote { from, lang }, searched)
-        }))
+        let html = plugins.html(url, on, theme.render(template, ctx)?);
+        let lang = search::lang(&html);
+        anyhow::Ok((Some(html), Wrote { from, lang }, searched))
     };
     // A page from a git ref links to its file at the ref's commit, which
     // can't be edited.
@@ -1598,30 +1603,35 @@ fn finish(
             },
             redirect: None,
         };
-        let rendered = page_value(&data, &page.settings, wants, &place.url)
-            .and_then(|value| render(page.page_type, value, &url, &page.origin, &page.out_path))
+        // A page from the source is rendered with the first the theme has
+        // of the templates of its URL, its plugin, and its type, and stops
+        // the build if it has none, as its content would be left out.
+        let (html, wrote, (title, content, listed)) = (theme)
+            .for_page(page.page_type, &page.url, page.plugin.as_deref())
+            .and_then(|template| {
+                let value = page_value(&data, &page.settings, wants, &place.url)?;
+                render(template, value, &url, &page.origin, &page.out_path)
+            })
             .with_context(|| format!("rendering {}", page.origin))?;
-        if let Some((html, wrote, (title, content, listed))) = rendered {
-            // In the language the theme gives it, at its URL from the root
-            // of its version, beside its index, unless its `search.enabled`
-            // leaves it out.
-            if search.enabled && listed {
-                let title = title.unwrap_or_else(|| page.title.clone());
-                let content = content.unwrap_or_else(|| page.html.clone());
-                searched.push((&page.url, title, content, wrote.lang.clone()));
-            }
-            let origin = page.origin.clone();
-            built.warnings.extend_from_slice(&page.warnings);
-            outputs.push(Output {
-                path: page.out_path.clone(),
-                url: format!("{}{}", place.prefix, page.url),
-                html,
-                wrote,
-                name: format!("the page built from {origin}"),
-                origin,
-                links: page.links.clone(),
-            });
+        // In the language the theme gives it, at its URL from the root of
+        // its version, beside its index, unless its `search.enabled` leaves
+        // it out.
+        if search.enabled && listed {
+            let title = title.unwrap_or_else(|| page.title.clone());
+            let content = content.unwrap_or_else(|| page.html.clone());
+            searched.push((&page.url, title, content, wrote.lang.clone()));
         }
+        let origin = page.origin.clone();
+        built.warnings.extend_from_slice(&page.warnings);
+        outputs.push(Output {
+            path: page.out_path.clone(),
+            url: format!("{}{}", place.prefix, page.url),
+            html,
+            wrote,
+            name: format!("the page built from {origin}"),
+            origin,
+            links: page.links.clone(),
+        });
     }
 
     // A 404 page, like a redirect, has no content, or file: all `page` has
@@ -1636,8 +1646,11 @@ fn finish(
     // A 404 page has its title and description too, from `site.error`. Only
     // the version at the root of the site has one, at the root of the
     // destination, where static hosts look for it, and only if its theme has
-    // a template for it.
-    if place.is_root() && theme.renders(PageType::NotFound) {
+    // one of its type's templates.
+    if let Some(template) = theme
+        .for_type(PageType::NotFound)
+        .filter(|_| place.is_root())
+    {
         let not_found_url = format!("/{NOT_FOUND_FILE}");
         let data = PageData::bare(PageType::NotFound, &not_found_url, homes.as_deref());
         let name = "the 404 page".to_string();
@@ -1649,23 +1662,21 @@ fn finish(
                 settings.insert(key.into(), text.into());
             }
         }
-        let rendered = page_value(&data, &settings, &every_page_wants, &place.url)
+        let (html, wrote, _) = page_value(&data, &settings, &every_page_wants, &place.url)
             .and_then(|value| {
                 let url = place.url.link(&not_found_url);
-                render(PageType::NotFound, value, &url, &name, &path)
+                render(template, value, &url, &name, &path)
             })
             .context("rendering the 404 page")?;
-        if let Some((html, wrote, _)) = rendered {
-            outputs.push(Output {
-                path,
-                url: not_found_url.clone(),
-                html,
-                wrote,
-                origin: name.clone(),
-                name,
-                links: Vec::new(),
-            });
-        }
+        outputs.push(Output {
+            path,
+            url: not_found_url.clone(),
+            html,
+            wrote,
+            origin: name.clone(),
+            name,
+            links: Vec::new(),
+        });
     }
 
     // The source's other files go beside the pages built from it, and the
@@ -1712,7 +1723,8 @@ fn finish(
 
     // Each of the site's redirects is a page too, at the URL it's from, in
     // a folder there, which a host serves with or without the URL's `/`. The
-    // theme writes it, to send its reader on, if it has a template for one.
+    // theme writes it, to send its reader on, if it has one of its type's
+    // templates.
     // It leads to one of the version's pages or files, or to another site,
     // from a URL where the version has neither. On a site with versions,
     // each has the redirects it can, as an old one may still have a page
@@ -1726,7 +1738,7 @@ fn finish(
     // to a redirect from that URL alone, as a page may have been renamed
     // as its folder was.
     let mut redirected = Vec::new();
-    if theme.renders(PageType::Redirect) {
+    if let Some(template) = theme.for_type(PageType::Redirect) {
         let titles: HashMap<&str, &str> = (pages.iter())
             .map(|page| (page.url.trim_end_matches('/'), page.title.as_str()))
             .collect();
@@ -1802,26 +1814,24 @@ fn finish(
                 };
                 let name = format!("the redirect from {}{from}", place.prefix);
                 let path = place.destination.join(&file);
-                let rendered = page_value(&data, &bare, &every_page_wants, &place.url)
+                let (html, wrote, _) = page_value(&data, &bare, &every_page_wants, &place.url)
                     .and_then(|value| {
                         let url = place.url.link(from);
-                        render(PageType::Redirect, value, &url, &name, &path)
+                        render(template, value, &url, &name, &path)
                     })
                     .with_context(|| format!("rendering {name}"))?;
-                if let Some((html, wrote, _)) = rendered {
-                    outputs.push(Output {
-                        path,
-                        url: format!("{}{from}", place.prefix),
-                        html,
-                        wrote,
-                        origin: name.clone(),
-                        name,
-                        links: Vec::new(),
-                    });
-                    files.push(file);
-                    if redirected.last() != Some(&index) {
-                        redirected.push(index);
-                    }
+                outputs.push(Output {
+                    path,
+                    url: format!("{}{from}", place.prefix),
+                    html,
+                    wrote,
+                    origin: name.clone(),
+                    name,
+                    links: Vec::new(),
+                });
+                files.push(file);
+                if redirected.last() != Some(&index) {
+                    redirected.push(index);
                 }
             }
         }
@@ -2018,6 +2028,7 @@ fn page_from(
         rel,
         origin,
         added,
+        plugin: None,
         dates: None,
         url,
         out_path,
@@ -2918,6 +2929,7 @@ mod tests {
             rel,
             origin,
             added: false,
+            plugin: None,
             dates: None,
             url,
             out_path,
@@ -4499,6 +4511,67 @@ mod tests {
         }
     }
 
+    #[test]
+    fn each_page_is_rendered_with_the_first_of_its_templates_the_theme_has() {
+        // The test plugin, as `api`, adds a page, and reads `.test` files.
+        let plugin = serde_json::json!({
+            "wasm": crate::plugin::tests::test_plugin(),
+            "extensions": ["test"],
+            "files": { "add": [{ "path": "reference/README.md", "text": "# Reference\n" }] },
+        });
+        let site_cfg = format!(
+            "theme:\n  source: ./theme\n  templates:\n    urls:\n      \
+             /guide: [missing.html, guide.html]\n      /guide/deep/: [deep.html]\n      \
+             /old: [guide.html]\n    plugins:\n      api: [api.html]\n\
+             site:\n  redirects:\n    - to: /guide/\n      from: [/old, /guide/old]\n\
+             plugins:\n  api: {plugin}\n"
+        );
+        let template = |name: &str| format!("{name}:{{{{ page.type }}}}");
+        let parts = serde_json::json!([{ "markdown": "A table." }]).to_string();
+        let (_tmp, site) = scratch(&[
+            ("little.yml", &site_cfg),
+            ("docs/README.md", "# Home\n"),
+            ("docs/notes.test", &parts),
+            ("docs/guide/README.md", "# Guide\n"),
+            ("docs/guide/install.md", "# Install\n"),
+            ("docs/guide/data.test", &parts),
+            ("docs/guide/deep/page.md", "# Deep\n"),
+            ("theme/_templates/default.html", &template("default")),
+            ("theme/_templates/guide.html", &template("guide")),
+            ("theme/_templates/deep.html", &template("deep")),
+            ("theme/_templates/api.html", &template("api")),
+            ("theme/_templates/404.html", &template("404")),
+            ("theme/_templates/redirect.html", &template("redirect")),
+        ]);
+        build(&site).unwrap();
+        let read = |file: &str| fs::read_to_string(site.join("dist").join(file)).unwrap();
+
+        // Its type's, where no URL or plugin lists any.
+        assert_eq!(read("index.html"), "default:home");
+        // Its URL's: the first the theme has, for the page at the URL, and
+        // every page under it, whatever its type, or the plugin that reads
+        // it; and the deepest URL's, of those it's under.
+        assert_eq!(read("guide/index.html"), "guide:section");
+        assert_eq!(read("guide/install.html"), "guide:page");
+        assert_eq!(read("guide/data.html"), "guide:page");
+        assert_eq!(read("guide/deep/page.html"), "deep:page");
+        // Its plugin's: the one that reads its file, or adds it.
+        assert_eq!(read("notes.html"), "api:page");
+        assert_eq!(read("reference/index.html"), "api:section");
+        // The 404 page and a redirect have their type's alone, even at a
+        // URL that lists others, or under one.
+        assert_eq!(read("404.html"), "404:404");
+        assert_eq!(read("old/index.html"), "redirect:redirect");
+        assert_eq!(read("guide/old/index.html"), "redirect:redirect");
+
+        // A page with none of its templates stops the build.
+        fs::remove_file(site.join("theme/_templates/default.html")).unwrap();
+        let message = format!("{:#}", build(&site).unwrap_err());
+        let none = "README.md: the theme has none of the templates `theme.templates` lists for \
+                    it: _templates/home.html, _templates/default.html";
+        assert!(message.ends_with(none), "{message}");
+    }
+
     /// A site's config that has the test plugin, as `api`, beside `config`,
     /// which holds its `site`'s other settings, adding the files `add` lists
     /// to the source, and warning of `warn`.
@@ -5345,8 +5418,8 @@ mod tests {
         assert_eq!(
             warnings_of(&built),
             [
-                "`site.redirects` lists 3 redirect(s), but the theme has no \
-              _templates/redirect.html to write them with, so none is written"
+                "`site.redirects` lists 3 redirect(s), but the theme has none of the templates \
+                 `theme.templates.types.redirect` lists to write them with, so none is written"
             ]
         );
     }
@@ -7307,13 +7380,12 @@ mod tests {
         assert!(message.contains("default.html"), "{message}");
         assert_eq!(fs::read_to_string(&home).unwrap(), "Home");
 
-        // ...or a theme without a default.html.
+        // ...or a theme with none of a page's templates.
         fs::remove_file(&template).unwrap();
         let message = format!("{:#}", build(&site).unwrap_err());
-        assert!(
-            message.contains("has no _templates/default.html"),
-            "{message}"
-        );
+        let none = "README.md: the theme has none of the templates `theme.templates` lists for \
+                    it: _templates/home.html, _templates/default.html";
+        assert!(message.ends_with(none), "{message}");
         assert_eq!(fs::read_to_string(&home).unwrap(), "Home");
     }
 
@@ -8309,6 +8381,33 @@ mod tests {
             warnings_of(&built),
             ["`site.search.exclude` lists /gone/, but there's no page at that URL, or under it"]
         );
+    }
+
+    #[test]
+    fn each_version_has_the_templates_of_its_pages_urls() {
+        let files = [
+            ("docs/README.md", "# Home\n"),
+            ("docs/api/users.md", "# Users\n"),
+        ];
+        let site_cfg = "theme:\n  source: ./theme\n  templates:\n    urls:\n      \
+                        /api: [reference.html]\n\
+                        site:\n  versions:\n    - { title: \"2.0\", url: / }\n    \
+                        - { title: \"1.4\", url: /1.4, ref: v1.4 }\n";
+        let mut new = files.to_vec();
+        new.extend([
+            ("little.yml", site_cfg),
+            ("theme/_templates/default.html", "default"),
+            ("theme/_templates/reference.html", "reference"),
+        ]);
+        let (_tmp, site) = versioned_site(&files, &new);
+        build(&site).unwrap();
+
+        // Each URL is from the root of each version.
+        let read = |file: &str| fs::read_to_string(site.join("dist").join(file)).unwrap();
+        for version in ["", "1.4/"] {
+            assert_eq!(read(&format!("{version}index.html")), "default");
+            assert_eq!(read(&format!("{version}api/users.html")), "reference");
+        }
     }
 
     #[test]

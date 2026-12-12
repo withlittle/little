@@ -12,7 +12,9 @@
   file as it's written, whatever `source` gives back, and gives
   `destination` its path, and by
   [0088](./0088-leaving-files-out-of-the-source.md), which gives `files`
-  none of the files `site.source.exclude` leaves out
+  none of the files `site.source.exclude` leaves out, and by
+  [0103](./0103-a-pages-templates-in-theme-templates.md), which lets
+  `theme` give back no `_templates/default.html`
 - Date: 2026-10-15
 - Amends: [0019](./0019-site-search.md),
   [0029](./0029-plugins-that-render-code-blocks.md),

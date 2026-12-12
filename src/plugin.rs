@@ -590,6 +590,13 @@ impl Plugins {
         self.extensions.contains_key(extension)
     }
 
+    /// The name of the plugin whose `formats` hook reads files with
+    /// `extension`, if one does.
+    pub fn reader(&self, extension: &str) -> Option<&str> {
+        let &index = self.extensions.get(extension)?;
+        Some(&self.plugins[index].name)
+    }
+
     /// The parts of `page`, its file from the site's folder, like
     /// `docs/analysis.ipynb`, as the `formats` hook of the plugin that reads
     /// its extension reads them from its `text`, with the site's `markdown`

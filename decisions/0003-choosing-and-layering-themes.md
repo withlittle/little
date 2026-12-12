@@ -2,7 +2,10 @@
 
 - Status: accepted; amended by
   [0080](./0080-settings-in-groups-under-site-and-page.md), which writes
-  `theme` as `site.theme.enabled` and `site.theme.source`
+  `theme` as `site.theme.enabled` and `site.theme.source`, and by
+  [0103](./0103-a-pages-templates-in-theme-templates.md), which needs
+  no `default.html` of a theme, or of one beneath it, but the templates
+  `theme.templates` lists for its pages
 - Date: 2026-09-28
 - Amends: [0002](./0002-theme-structure.md)
 - Amended by: [0004](./0004-downloading-themes.md),

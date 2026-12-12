@@ -5,9 +5,14 @@
 //! my-theme/
 //! ├── _sass/        optional: Sass for its stylesheets to load
 //! ├── _static/      optional: copied to the site's root, Sass compiled to CSS
-//! ├── _templates/   the templates; default.html is required
+//! ├── _templates/   the templates, like default.html
 //! └── little.yml    optional: the theme's config
 //! ```
+//!
+//! A page is rendered with the first of its templates that the theme has, as
+//! `theme.templates` lists them, by its type, its URL, or the plugin that
+//! made it (see [`Templates`]). little lists `default.html` last for each
+//! type of page with content, so a theme can be that one file.
 //!
 //! A theme can build on another (see `config`). Its files then go over the
 //! other theme's, file by file, so it only needs the ones it changes: a
@@ -32,8 +37,9 @@ use minijinja::{
     AutoEscape, Environment, ErrorKind, Output, State, Value, default_auto_escape_callback,
     escape_formatter,
 };
+use serde::{Deserialize, Deserializer, de::Error as _};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -42,7 +48,7 @@ use time::format_description::{parse_borrowed, parse_strftime_owned};
 use time::{Date, OffsetDateTime};
 use walkdir::WalkDir;
 
-use crate::config::SiteUrl;
+use crate::config::{SiteUrl, Templates};
 use crate::plugin::{HookedFile, Plugins};
 use crate::sass;
 
@@ -53,8 +59,6 @@ const TEMPLATES_DIR: &str = "_templates";
 const STATIC_DIR: &str = "_static";
 /// The folder of the Sass a theme's stylesheets load. It isn't published.
 const SASS_DIR: &str = "_sass";
-/// The template for any type of page without its own. Every theme has one.
-const DEFAULT_TEMPLATE: &str = "default.html";
 /// How an HTML template escapes what it prints: by a name of little's, which
 /// MiniJinja leaves to `emit`, rather than as [`AutoEscape::Html`], which
 /// MiniJinja escapes itself.
@@ -90,8 +94,8 @@ pub mod builtin {
     ];
 }
 
-/// The types of page little builds. A theme can give each one its own
-/// template, named after the type.
+/// The types of page little builds. `theme.templates.types` lists the
+/// templates of each, by its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PageType {
     /// The source folder's `README`, like `README.md`: the site's home page.
@@ -126,10 +130,30 @@ impl PageType {
             Self::Redirect => "redirect",
         }
     }
+}
 
-    /// The type's own template, named after it, like `home.html`.
-    pub fn template(self) -> String {
-        format!("{}.html", self.name())
+impl<'de> Deserialize<'de> for PageType {
+    /// A type by its name, as `theme.templates.types` lists each. YAML reads
+    /// `404` as a number, unless it's quoted, so either names the 404 page.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Name {
+            Text(String),
+            Number(u64),
+        }
+        let name = match Name::deserialize(deserializer)? {
+            Name::Text(name) => name,
+            Name::Number(number) => number.to_string(),
+        };
+        let named = |page_type: &Self| page_type.name() == name;
+        Self::ALL.into_iter().find(named).ok_or_else(|| {
+            let names = Self::ALL.map(|page_type| format!("`{}`", page_type.name()));
+            D::Error::custom(format!(
+                "there's no type of page `{name}`: the types are {}",
+                names.join(", ")
+            ))
+        })
     }
 }
 
@@ -249,12 +273,11 @@ pub struct ThemeFiles {
 impl ThemeFiles {
     /// Read the files of the first of `themes`, which builds on the rest in
     /// turn. Fails on a Sass partial in a theme's `_static/`, or two files
-    /// there published at one path, or if none of them has
-    /// `_templates/default.html`.
+    /// there published at one path.
     pub fn read(themes: &[Location]) -> Result<ThemeFiles> {
-        let Some(top) = themes.first() else {
+        if themes.is_empty() {
             bail!("little can't build a site without a theme (`theme.enabled: false`) yet");
-        };
+        }
         let mut files = BTreeMap::new();
         let mut published = HashSet::new();
         for theme in themes {
@@ -274,12 +297,6 @@ impl ThemeFiles {
                 }
             }
         }
-        if !files.contains_key(&default_path()) {
-            bail!(
-                "theme {top} has no {}, which every theme needs",
-                default_path()
-            );
-        }
         Ok(ThemeFiles { files })
     }
 
@@ -287,7 +304,7 @@ impl ThemeFiles {
     /// with each a plugin changes named for it. Stops at the first that
     /// fails, or gives back files that aren't a theme's: one outside
     /// `_templates/`, `_static/`, and `_sass/`, a Sass partial in `_static/`,
-    /// two published at one path, or none at `_templates/default.html`.
+    /// or two published at one path.
     pub fn hooked(self, plugins: &mut Plugins) -> Result<ThemeFiles> {
         let mut origins = HashMap::new();
         let files = (self.files.into_iter())
@@ -316,12 +333,6 @@ impl ThemeFiles {
                         file.path
                     ),
                 }
-            }
-            if !files.iter().any(|file| file.path == default_path()) {
-                bail!(
-                    "plugin `{plugin}`'s `theme` hook removes {}, which every theme needs",
-                    default_path()
-                );
             }
             publish(
                 statics
@@ -383,11 +394,6 @@ impl ThemeFiles {
     }
 }
 
-/// The path of the template every theme has, from the theme's folder.
-fn default_path() -> String {
-    format!("{TEMPLATES_DIR}/{DEFAULT_TEMPLATE}")
-}
-
 /// Where each of a theme's static `files`, each by its path from `_static/`
 /// and the file it's read from, is published, from the site's root: at its
 /// own path, or, for a Sass stylesheet, at the CSS file it's compiled to.
@@ -426,16 +432,19 @@ fn publish<'a>(files: impl IntoIterator<Item = (&'a str, &'a str)>) -> Result<Ve
 /// A theme, loaded and ready to render pages.
 pub struct Theme {
     env: Environment<'static>,
-    /// The template each type of page is rendered with. A type that isn't
-    /// here isn't rendered at all.
-    templates: HashMap<PageType, String>,
+    /// The templates each page is rendered with, as `theme.templates` lists
+    /// them.
+    templates: Templates,
+    /// Each of those that the theme has.
+    has: HashSet<String>,
 }
 
 impl Theme {
-    /// Load the theme whose `files` are read, for a site published at `url`.
-    /// A build does this before it touches its destination, so a theme that
-    /// can't build the site doesn't cost it its last build.
-    pub fn load(files: &ThemeFiles, url: &SiteUrl) -> Result<Self> {
+    /// Load the theme whose `files` are read, for a site published at `url`,
+    /// whose pages are rendered with `templates`. A build does this before
+    /// it touches its destination, so a theme that can't build the site
+    /// doesn't cost it its last build.
+    pub fn load(files: &ThemeFiles, url: &SiteUrl, templates: &Templates) -> Result<Self> {
         let mut env = Environment::new();
         env.set_auto_escape_callback(|name| match default_auto_escape_callback(name) {
             AutoEscape::Html => HTML,
@@ -454,17 +463,18 @@ impl Theme {
         // Templates are compiled as they're needed, by name, so a theme's
         // `_templates/` can hold other files (a README, say) without little
         // trying to parse them.
-        let templates: HashMap<String, Vec<u8>> = (files.in_folder(TEMPLATES_DIR))
+        let sources: HashMap<String, Vec<u8>> = (files.in_folder(TEMPLATES_DIR))
             .map(|(name, file)| (name.to_string(), file.contents.clone()))
             .collect();
-        env.set_loader(move |name| match templates.get(name) {
+        env.set_loader(move |name| match sources.get(name) {
             None => Ok(None),
             Some(contents) => String::from_utf8(contents.clone()).map(Some).map_err(|_| {
                 minijinja::Error::new(ErrorKind::InvalidOperation, "a template must be UTF-8")
             }),
         });
-        // Loading a template compiles it, so a broken one fails the build now,
-        // rather than when the first page needs it.
+        // Loading a template compiles it, so a broken one that a page could be
+        // rendered with fails the build now, rather than when the first page
+        // needs it.
         let has_template = |name: &str| match env.get_template(name) {
             Ok(_) => Ok(true),
             Err(e) if e.kind() == ErrorKind::TemplateNotFound => Ok(false),
@@ -475,42 +485,55 @@ impl Theme {
             }
         };
 
-        if !has_template(DEFAULT_TEMPLATE)? {
-            bail!(
-                "the theme has no {}, which every theme needs",
-                default_path()
-            );
-        }
-        let mut templates = HashMap::new();
-        for page_type in PageType::ALL {
-            let template = page_type.template();
-            if has_template(&template)? {
-                templates.insert(page_type, template);
-            } else if !matches!(page_type, PageType::NotFound | PageType::Redirect) {
-                // A 404 page has no content for default.html to show, so
-                // without a 404.html the site gets none, and its host shows
-                // its own. Nor has a redirect, which default.html wouldn't
-                // send on, so without a redirect.html the site gets none.
-                templates.insert(page_type, DEFAULT_TEMPLATE.to_string());
+        // In their names' order, so the same broken one stops each build.
+        let mut has = HashSet::new();
+        for name in templates.listed().collect::<BTreeSet<_>>() {
+            if has_template(name)? {
+                has.insert(name.to_string());
             }
         }
-
-        Ok(Self { env, templates })
+        let templates = templates.clone();
+        Ok(Self {
+            env,
+            templates,
+            has,
+        })
     }
 
-    /// Whether it renders pages of type `page_type`, as it doesn't the 404
-    /// page without a `404.html`, or a redirect without a `redirect.html`.
-    pub fn renders(&self, page_type: PageType) -> bool {
-        self.templates.contains_key(&page_type)
+    /// The template a page of `page_type` that little adds is rendered with,
+    /// the 404 page or a redirect: the first of its type's that the theme
+    /// has. Without one, the page isn't written: little's own config lists
+    /// no `default.html` for either, as a 404 page has no content for it to
+    /// show, and it wouldn't send a redirect's reader on.
+    pub fn for_type(&self, page_type: PageType) -> Option<&str> {
+        let listed = self.templates.of_type(page_type).iter();
+        listed
+            .map(String::as_str)
+            .find(|name| self.has.contains(*name))
     }
 
-    /// Render a page of type `page_type` from `ctx`, or `None` if the theme
-    /// doesn't render that type of page.
-    pub fn render(&self, page_type: PageType, ctx: Value) -> Result<Option<String>> {
-        let Some(name) = self.templates.get(&page_type) else {
-            return Ok(None);
-        };
-        Ok(Some(self.env.get_template(name)?.render(ctx)?))
+    /// The template a page from the source is rendered with, of `page_type`,
+    /// at `url`, from the root of its version, which `plugin` made, if one
+    /// did: the first that the theme has of its URL's, then its plugin's,
+    /// then its type's. An error if it has none, as the page's content would
+    /// be left out of the site.
+    pub fn for_page(&self, page_type: PageType, url: &str, plugin: Option<&str>) -> Result<&str> {
+        let listed = self.templates.of_page(page_type, url, plugin);
+        if let Some(name) = listed.iter().find(|name| self.has.contains(**name)) {
+            return Ok(name);
+        }
+        let listed: Vec<String> = (listed.iter())
+            .map(|name| format!("{TEMPLATES_DIR}/{name}"))
+            .collect();
+        bail!(
+            "the theme has none of the templates `theme.templates` lists for it: {}",
+            listed.join(", ")
+        )
+    }
+
+    /// Render `template`, one of the theme's, by its name, from `ctx`.
+    pub fn render(&self, template: &str, ctx: Value) -> Result<String> {
+        Ok(self.env.get_template(template)?.render(ctx)?)
     }
 }
 
@@ -642,9 +665,9 @@ mod tests {
     use serde_json::json;
 
     /// Load the first of `themes`, which builds on the rest, for a site at
-    /// `url`.
+    /// `url`, whose pages are rendered with the templates little lists.
     fn load_chain(themes: &[Location], url: &SiteUrl) -> Result<Theme> {
-        Theme::load(&ThemeFiles::read(themes)?, url)
+        Theme::load(&ThemeFiles::read(themes)?, url, &Templates::default())
     }
 
     /// Load the theme in `dir`, which builds on nothing, for a site at the
@@ -663,15 +686,34 @@ mod tests {
         static_files(&[Location::Folder(dir.to_path_buf())])
     }
 
-    /// What `theme` renders for each type of page, `None` for types it skips.
+    /// What `theme` renders a page of `page_type` as, from `ctx`: one from
+    /// the source, at `/guide/install`, that no plugin made.
+    fn render_page(theme: &Theme, page_type: PageType, ctx: Value) -> Result<String> {
+        let template = theme.for_page(page_type, "/guide/install", None)?;
+        theme.render(template, ctx)
+    }
+
+    /// What `theme` renders for each type of page, `None` for the 404 page,
+    /// or a redirect, that it has no template for.
     fn render_each(theme: &Theme) -> Vec<Option<String>> {
         PageType::ALL
             .iter()
             .map(|&page_type| {
                 let ctx = context! { page => context! { type => page_type.name() } };
-                theme.render(page_type, ctx).unwrap()
+                match page_type {
+                    PageType::NotFound | PageType::Redirect => {
+                        let template = theme.for_type(page_type)?;
+                        Some(theme.render(template, ctx).unwrap())
+                    }
+                    _ => Some(render_page(theme, page_type, ctx).unwrap()),
+                }
             })
             .collect()
+    }
+
+    /// The names of templates, as `theme.templates` lists them.
+    fn list(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| name.to_string()).collect()
     }
 
     /// Each static file's path and contents, as text.
@@ -705,7 +747,8 @@ mod tests {
         );
 
         for page_type in PageType::ALL {
-            let path = dir.join(TEMPLATES_DIR).join(page_type.template());
+            let template = format!("{}.html", page_type.name());
+            let path = dir.join(TEMPLATES_DIR).join(template);
             std::fs::write(path, "own:{{ page.type }}").unwrap();
         }
         let rendered = render_each(&load(&dir).unwrap());
@@ -737,8 +780,8 @@ mod tests {
             ("_templates/README.md", "How to use {{ this theme"),
         ]);
         let theme = load(&dir).unwrap();
-        let html = theme.render(PageType::Page, context! {}).unwrap();
-        assert_eq!(html.as_deref(), Some("<little>default"));
+        let html = render_page(&theme, PageType::Page, context! {}).unwrap();
+        assert_eq!(html, "<little>default");
     }
 
     #[test]
@@ -753,7 +796,7 @@ mod tests {
             let theme = load_chain(&[Location::Folder(dir.clone())], url).unwrap();
             let page_url = format!("{}/guide/", url.path);
             let ctx = context! { page => context! { url => page_url } };
-            theme.render(PageType::Page, ctx).unwrap().unwrap()
+            render_page(&theme, PageType::Page, ctx).unwrap()
         };
 
         let project = site_url();
@@ -795,10 +838,10 @@ mod tests {
         let title = r#"CI/CD & <"it's">"#;
         let page = context! { title => title, content => "<p>a/b</p>", count => 2 };
         let theme = load(&dir).unwrap();
-        let html = theme.render(PageType::Page, context! { page => page });
+        let html = render_page(&theme, PageType::Page, context! { page => page });
         let escaped = "CI/CD &amp; &lt;&quot;it&#x27;s&quot;&gt;";
         assert_eq!(
-            html.unwrap().unwrap().split('|').collect::<Vec<_>>(),
+            html.unwrap().split('|').collect::<Vec<_>>(),
             [
                 escaped,
                 escaped,
@@ -823,8 +866,8 @@ mod tests {
         let render = |template: &str, date: Value| {
             let (_tmp, dir) = scratch(&[("_templates/default.html", template)]);
             let ctx = context! { page => context! { date => date } };
-            let html = load(&dir).and_then(|theme| theme.render(PageType::Page, ctx));
-            html.map(Option::unwrap).map_err(|e| format!("{e:#}"))
+            let html = load(&dir).and_then(|theme| render_page(&theme, PageType::Page, ctx));
+            html.map_err(|e| format!("{e:#}"))
         };
         let written = |format: &str, date: &str| {
             let template = format!(r#"{{{{ page.date | dateformat(format="{format}") }}}}"#);
@@ -922,8 +965,8 @@ mod tests {
         let theme = load_chain(&chain, &SiteUrl::default()).unwrap();
 
         let ctx = context! { page => context! { type => "page" } };
-        let html = theme.render(PageType::Page, ctx).unwrap();
-        assert_eq!(html.as_deref(), Some("<company>page"));
+        let html = render_page(&theme, PageType::Page, ctx).unwrap();
+        assert_eq!(html, "<company>page");
         let files = static_files(&chain).unwrap();
         assert_eq!(
             contents(&files),
@@ -949,17 +992,118 @@ mod tests {
     }
 
     #[test]
-    fn a_theme_needs_a_working_default_template() {
+    fn a_page_is_rendered_with_the_first_of_its_templates_the_theme_has() {
+        let (_tmp, dir) = scratch(&[
+            ("_templates/default.html", ""),
+            ("_templates/reference.html", ""),
+            ("_templates/internal.html", ""),
+            ("_templates/notebook.html", ""),
+            ("_templates/404.html", ""),
+        ]);
+        let files = ThemeFiles::read(&[Location::Folder(dir)]).unwrap();
+        let mut templates = Templates::default();
+        let urls = [
+            ("/api", list(&["missing.html", "reference.html"])),
+            ("/api/internal/", list(&["internal.html"])),
+            ("/api/gone", list(&["gone.html"])),
+        ];
+        templates
+            .urls
+            .extend(urls.map(|(url, names)| (url.to_string(), names)));
+        let plugins = [("jupyter", "notebook.html"), ("pydoc", "pydoc.html")];
+        (templates.plugins)
+            .extend(plugins.map(|(name, template)| (name.into(), list(&[template]))));
+        let theme = Theme::load(&files, &SiteUrl::default(), &templates).unwrap();
+        let of =
+            |url: &str, plugin: Option<&str>| theme.for_page(PageType::Page, url, plugin).unwrap();
+
+        // Its type's, where nothing else lists any.
+        assert_eq!(of("/guide/install", None), "default.html");
+        // Its URL's: those of the page at a URL, with or without the `/` at
+        // its end, and of every page under it.
+        for url in ["/api", "/api/", "/api/users", "/api/users/create"] {
+            assert_eq!(of(url, None), "reference.html", "{url}");
+        }
+        assert_eq!(of("/apis", None), "default.html");
+        // The deepest URL's that it's at, or under...
+        for url in ["/api/internal", "/api/internal/", "/api/internal/keys"] {
+            assert_eq!(of(url, None), "internal.html", "{url}");
+        }
+        // ...and no other's: a theme with none of them has its plugin's, or
+        // its type's.
+        assert_eq!(of("/api/gone", None), "default.html");
+        assert_eq!(of("/api/gone/", Some("jupyter")), "notebook.html");
+        // Its plugin's go after its URL's, and before its type's.
+        assert_eq!(of("/guide/analysis", Some("jupyter")), "notebook.html");
+        assert_eq!(of("/api/analysis", Some("jupyter")), "reference.html");
+        assert_eq!(of("/guide/reference", Some("pydoc")), "default.html");
+        assert_eq!(of("/guide/install", Some("csv")), "default.html");
+
+        // The 404 page and a redirect have their type's alone, even where
+        // a URL lists every page's.
+        templates.urls.insert("/".into(), list(&["reference.html"]));
+        let theme = Theme::load(&files, &SiteUrl::default(), &templates).unwrap();
+        let home = theme.for_page(PageType::Home, "/", None).unwrap();
+        assert_eq!(home, "reference.html");
+        let install = theme.for_page(PageType::Page, "/guide/install", None);
+        assert_eq!(install.unwrap(), "reference.html");
+        assert_eq!(theme.for_type(PageType::NotFound), Some("404.html"));
+        assert_eq!(theme.for_type(PageType::Redirect), None);
+    }
+
+    #[test]
+    fn a_page_from_the_source_needs_one_of_its_templates() {
+        let none = |listed: &str| {
+            format!("the theme has none of the templates `theme.templates` lists for it: {listed}")
+        };
+        // A theme has only the templates its pages are rendered with, so one
+        // needs no `default.html`...
+        let (_tmp, dir) = scratch(&[("_templates/page.html", "page")]);
+        let theme = load(&dir).unwrap();
+        let html = render_page(&theme, PageType::Page, context! {}).unwrap();
+        assert_eq!(html, "page");
+        // ...but a page it has none for would be left out, with its content.
+        let message = render_page(&theme, PageType::Home, context! {}).unwrap_err();
+        assert_eq!(
+            format!("{message:#}"),
+            none("_templates/home.html, _templates/default.html")
+        );
+        // The 404 page and a redirect, which little adds, are left out.
+        assert_eq!(theme.for_type(PageType::NotFound), None);
+        assert_eq!(theme.for_type(PageType::Redirect), None);
+
+        // The layout before `_templates/`, as older themes have it, has none.
+        let (_tmp, dir) = scratch(&[("templates/page.html", ""), ("assets/style.css", "")]);
+        let theme = load(&dir).unwrap();
+        let message = render_page(&theme, PageType::Page, context! {}).unwrap_err();
+        assert_eq!(
+            format!("{message:#}"),
+            none("_templates/page.html, _templates/default.html")
+        );
+
+        // Its URL's and its plugin's are listed too, in the order they're
+        // looked for.
+        let mut templates = Templates::default();
+        (templates.urls).insert("/api/".into(), list(&["reference.html"]));
+        (templates.plugins).insert("openapi".into(), list(&["openapi.html", "api.html"]));
+        let files = ThemeFiles::read(&[Location::Folder(dir)]).unwrap();
+        let theme = Theme::load(&files, &SiteUrl::default(), &templates).unwrap();
+        let message = (theme.for_page(PageType::Section, "/api/", Some("openapi"))).unwrap_err();
+        assert_eq!(
+            format!("{message:#}"),
+            none(
+                "_templates/reference.html, _templates/openapi.html, _templates/api.html, \
+                 _templates/section.html, _templates/default.html"
+            )
+        );
+    }
+
+    #[test]
+    fn a_broken_template_stops_the_build_as_the_theme_loads() {
         let error = |files: &[(&str, &str)]| {
             let (_tmp, dir) = scratch(files);
             format!("{:#}", load(&dir).err().unwrap())
         };
-
-        let message = error(&[("_templates/page.html", "")]);
-        assert!(message.contains("has no _templates/default.html, which every theme needs"));
-        // The layout before `_templates/`, as older themes have it.
-        let message = error(&[("templates/page.html", ""), ("assets/style.css", "")]);
-        assert!(message.contains("has no _templates/default.html"));
 
         // A broken template fails the load, not the first page that needs it.
         let message = error(&[
@@ -1144,10 +1288,10 @@ mod tests {
         });
         let mut plugins = started(&settings.to_string());
         let hooked = read().hooked(&mut plugins).unwrap();
-        let theme = Theme::load(&hooked, &SiteUrl::default()).unwrap();
+        let theme = Theme::load(&hooked, &SiteUrl::default(), &Templates::default()).unwrap();
         let ctx = context! { page => context! { type => "page" } };
-        let html = theme.render(PageType::Page, ctx).unwrap();
-        assert_eq!(html.as_deref(), Some("<meta>page"));
+        let html = render_page(&theme, PageType::Page, ctx).unwrap();
+        assert_eq!(html, "<meta>page");
         let files = hooked.static_files().unwrap();
         assert_eq!(
             contents(&files),
@@ -1166,10 +1310,8 @@ mod tests {
         let hooked = read()
             .hooked(&mut started(&json!({ "theme": broken }).to_string()))
             .unwrap();
-        let message = format!(
-            "{:#}",
-            Theme::load(&hooked, &SiteUrl::default()).err().unwrap()
-        );
+        let loaded = Theme::load(&hooked, &SiteUrl::default(), &Templates::default());
+        let message = format!("{:#}", loaded.err().unwrap());
         assert!(
             message.starts_with("loading plugin `test`'s _templates/home.html: syntax error"),
             "{message}"
@@ -1190,11 +1332,6 @@ mod tests {
                 )
             );
         }
-        assert_eq!(
-            error(json!({ "remove": ["_templates/default.html"] })),
-            "plugin `test`'s `theme` hook removes _templates/default.html, which every theme \
-             needs"
-        );
         assert_eq!(
             error(add("_static/_colors.scss")),
             "plugin `test`'s _static/_colors.scss is a Sass partial, for stylesheets to load: \
