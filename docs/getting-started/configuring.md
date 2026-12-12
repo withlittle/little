@@ -1,6 +1,6 @@
 ---
 title: Configuring
-description: Name your site, and choose its language, logo, colours, fonts, folders, repository, and footer, in little.yml.
+description: Name your site, and choose its language, wording, logo, colours, fonts, folders, repository, and footer, in little.yml.
 ---
 
 # Configuring
@@ -43,6 +43,7 @@ own, which go under `theme`, beside it:
 | `theme.fonts.code` | the system's monospace | code's |
 | `theme.radius` | `0.5rem` | how round corners are |
 | `theme.footer.links` | none | the [links in the footer](#adding-links-to-the-footer) |
+| `theme.text` | English | [what the theme itself says](#changing-what-the-theme-says), like "On this page" |
 | `search.enabled` | `true` | the [search](../writing/search.md) box in the header, and its index |
 | `repository.url` | none | links to the [repository](#choosing-the-sites-repository), and to each page's file in it |
 | `copyright.holder` | none | who the [copyright notice](#adding-a-copyright-notice) in the footer names |
@@ -67,6 +68,61 @@ The built-in theme writes them together, as `pt-BR`, for each page's
 language, which [search](../writing/search.md#whats-indexed) matches words
 by, and for its [link preview](publishing.md#link-previews). A language's
 region is its `territory`, so write `en` and `GB`, not `en-GB`.
+
+The theme's own words, like "On this page", are yours to translate, in
+[`theme.text`](#changing-what-the-theme-says).
+
+## Changing what the theme says
+
+The built-in theme's own words are in English, like "On this page", above
+each page's table of contents. To say one in your site's language, or in
+other words, set it under `theme`, in `text`:
+
+```yaml
+# little.yml
+theme:
+  text:
+    outline:
+      title: Nesta página
+    pager:
+      previous: Anterior
+      next: Próximo
+```
+
+Each phrase is in a group, named for the part of the page it's in:
+
+| Key | Default | What it is |
+| --- | ------- | ---------- |
+| `content.skip` | Skip to content | the link that skips the header and the nav |
+| `navigation.title` | Main | the nav's name |
+| `navigation.open`, `close` | Menu, Close menu | the buttons that open and close the nav, where it's a menu |
+| `version.title` | Version {version} | the name of the button that opens the [menu of versions](../writing/versions.md#the-menu-of-versions) |
+| `version.note` | These docs are for version {version}. | the note on each version but the one at `/` |
+| `version.root` | Go to version {version} | the note's link to the version at `/` |
+| `colors.dark` | Dark mode | the button that switches between light and dark |
+| `repository.title` | Repository | the link to your [repository](#choosing-the-sites-repository) |
+| `repository.edit`, `view` | Edit this page, View source of this page | the links to a page's file there |
+| `breadcrumb.title` | Breadcrumbs | the breadcrumbs' name |
+| `outline.title` | On this page | the heading of the table of contents |
+| `pager.title` | Previous and next pages | the name of the two links under a page |
+| `pager.previous`, `next` | Previous, Next | the links to the pages before and after |
+| `code.copy`, `copied` | Copy code, Copied | the button on each [code block](../writing/code.md#copying-code), and what it says once the code is copied |
+| `footer.title` | Footer | the name of the [footer's links](#adding-links-to-the-footer) |
+| `footer.generator` | Built with {name}. | the line that [says what built the site](#saying-what-built-the-site) |
+| `error.home` | Go to the home page | the link on the [404 page](publishing.md#a-404-page) |
+| `redirect.title` | Redirecting | the title of a [redirect](../writing/pages-and-files.md#redirects)'s page, where the page it leads to has none |
+| `redirect.moved` | This page has moved to {page}. | what a redirect's page says |
+
+Where the page shows an icon, like the button that opens the nav, or
+nothing, like the nav's name, the phrase is what a screen reader reads.
+
+A name in braces is where the theme writes what the phrase is about: a
+version's title, a link to little, or a link to the page. Keep it in your
+phrase, wherever your language puts it, and put a phrase that starts with
+one in quotes, like `"{name} built this."`.
+
+The search box's words are Pagefind's, which says them in your site's
+[language](#choosing-the-sites-language), if it has it.
 
 ## Choosing a logo and an icon
 

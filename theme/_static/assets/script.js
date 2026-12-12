@@ -68,12 +68,16 @@
   }
 
   // A button to copy each code block, but not a notebook's output. The
-  // clipboard is there only on HTTPS, and localhost.
+  // clipboard is there only on HTTPS, and localhost. What the button says is
+  // the site's to word, in theme.text.code, which a script can't read, so
+  // the page's template writes it on the content. A button needs a name, so
+  // a page that gives none gets no button.
+  const { codeCopy, codeCopied } = document.querySelector(".content")?.dataset ?? {};
   const icon = (paths) =>
     `<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
   const copyIcon = icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>');
   const copiedIcon = icon('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
-  if (navigator.clipboard) {
+  if (navigator.clipboard && codeCopy) {
     const status = document.createElement("span");
     status.className = "visually-hidden";
     status.setAttribute("role", "status");
@@ -87,7 +91,7 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = "icon-button copy-button";
-      button.setAttribute("aria-label", "Copy code");
+      button.setAttribute("aria-label", codeCopy);
       button.innerHTML = copyIcon;
       block.append(button);
       let timer;
@@ -99,7 +103,7 @@
         }
         button.innerHTML = copiedIcon;
         button.dataset.copied = "";
-        status.textContent = "Copied";
+        status.textContent = codeCopied ?? "";
         clearTimeout(timer);
         timer = setTimeout(() => {
           button.innerHTML = copyIcon;

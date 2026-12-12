@@ -53,6 +53,9 @@ site:
     description: This page has moved, or never was.
 ```
 
+Its link to the home page is one of the
+[theme's phrases](configuring.md#changing-what-the-theme-says).
+
 ## Link previews
 
 Where a link to one of your pages is shared, in a chat or on a social
