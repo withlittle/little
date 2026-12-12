@@ -79,13 +79,14 @@ that shows it, like `announcement: "2.1 is out!"` as `site.announcement`.
 
 ## The theme's settings
 
-little reads three settings under `theme`:
+little reads four settings under `theme`:
 
 | Key | Default | Chooses… |
 | --- | ------- | -------- |
 | `source` | none, for the built-in theme | the [theme](../themes/choosing-a-theme.md) a site is built with, by its folder, or its archive's URL, or the one a theme [builds on](../themes/choosing-a-theme.md#building-on-another-theme) |
 | `enabled` | `true`, for a site; none, for a theme | in a theme, `true` [builds on](../themes/choosing-a-theme.md#building-on-another-theme) the built-in theme |
 | `mermaid` | none | how [diagrams look](../writing/diagrams.md#choosing-how-diagrams-look), in Mermaid's own config |
+| `templates` | [each type of page's](../themes/making-a-theme.md#templates) | the [templates each page is rendered with](../themes/making-a-theme.md#choosing-a-pages-template), by its type, its URL, or its plugin |
 
 Every other key there is the theme's own, which it
 [names and reads itself](../themes/making-a-theme.md#a-themes-config), as

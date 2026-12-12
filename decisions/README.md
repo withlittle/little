@@ -112,3 +112,4 @@ made, and link to each other.
 - [0100 — A plugin for `llms.txt`](0100-a-plugin-for-llms-txt.md)
 - [0101 — Diagrams in the built-in theme's colours](0101-diagrams-in-the-built-in-themes-colours.md)
 - [0102 — A plugin for attributes](0102-a-plugin-for-attributes.md)
+- [0103 — A page's templates, in `theme.templates`](0103-a-pages-templates-in-theme-templates.md)

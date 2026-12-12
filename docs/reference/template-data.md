@@ -75,9 +75,9 @@ A page's frontmatter has the last word on `page`, as
 
 `theme` holds [the theme's settings](settings.md#the-themes-settings),
 merged: the theme's own, like `theme.colors.primary` in the built-in theme,
-with the site's over them, beside `theme.enabled`, `theme.source`, and
-`theme.mermaid`. Every template gets it, with nothing in it if neither sets
-any.
+with the site's over them, beside `theme.enabled`, `theme.source`,
+`theme.mermaid`, and `theme.templates`. Every template gets it, with
+nothing in it if neither sets any.
 
 ## plugins
 

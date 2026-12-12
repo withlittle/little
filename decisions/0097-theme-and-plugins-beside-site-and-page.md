@@ -1,6 +1,8 @@
 # 0097 — `theme` and `plugins`, beside `site` and `page`
 
-- Status: accepted
+- Status: accepted; amended by
+  [0103](./0103-a-pages-templates-in-theme-templates.md), which adds
+  `templates` to the settings under `theme` that are little's
 - Date: 2026-12-02
 - Amends: [0080](./0080-settings-in-groups-under-site-and-page.md),
   [0096](./0096-the-built-in-themes-footer.md)

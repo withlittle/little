@@ -11,7 +11,7 @@ A theme is a folder that writes all of a site's HTML:
 my-theme/
 ├── _sass/        # optional: Sass for the stylesheets in _static/ to load
 ├── _static/      # optional: copied to the site's root, Sass compiled to CSS
-├── _templates/   # the templates; default.html is required
+├── _templates/   # the templates: default.html alone is enough
 └── little.yml    # optional: the theme's config
 ```
 
@@ -84,6 +84,44 @@ extend. Write the page's HTML as `{{ page.content | safe }}`, or it's
 escaped, as everything else a template prints is: its `&`, `<`, `>`, and
 quotes, but not its `/`, so a URL needs no `safe`.
 
+## Choosing a page's template
+
+To render some pages with a template of their own, list it under
+`theme.templates`, by their URL, or by the plugin that makes them:
+
+```yaml
+# little.yml
+theme:
+  templates:
+    urls:
+      /api: [reference.html]
+      /changelog: [changelog.html]
+    plugins:
+      jupyter: [notebook.html]
+```
+
+- `urls` lists the templates of the page at a URL, from the root of the
+  site, and of every page under it: `/api`, or `/api/`, is for `/api/users`
+  too, but not `/apis`. A page under more than one has the deepest's. On a
+  site with [versions](../writing/versions.md), each is from the root of
+  every version.
+- `plugins` lists those of every page a plugin
+  [adds](../plugins/using-plugins.md#pages-and-files), or
+  [reads from a file](../plugins/using-plugins.md#pages-in-other-formats)
+  in its format, by the plugin's name in `plugins`.
+- `types` lists those of each [type of page](#templates), which little
+  sets as the table above has them, like `home: [home.html, default.html]`.
+
+Each is a list, even of one, of templates in `_templates/`. little renders
+a page with the first the theme has of its URL's, then its plugin's, then
+its type's, so a page under `/api`, in a theme without a `reference.html`,
+is rendered with `page.html`, or `default.html`. If the theme has none of
+them, the build stops. The 404 page and redirects have their type's alone.
+
+Set them in a theme's `little.yml`, for every site that uses it, or in a
+site's own. To add a template to a theme that isn't yours,
+[build on it](choosing-a-theme.md#building-on-another-theme).
+
 ## Static files
 
 Everything in `_static/` is copied to the site's root as it is, except
@@ -124,11 +162,12 @@ is like this.
 draws, like its colours, or its footer's links. Your templates get them as
 [`theme`](../reference/template-data.md#theme), like `{{ theme.accent }}`,
 and a site changes one under `theme` in its own `little.yml`. little reads
-only three of them:
+only four of them:
 
 - `theme.source` and `theme.enabled`, to
   [build on another theme](choosing-a-theme.md#building-on-another-theme).
 - `theme.mermaid`, for [its diagrams' look](../writing/diagrams.md#choosing-how-diagrams-look).
+- `theme.templates`, to [choose each page's template](#choosing-a-pages-template).
 
 Under `site`, a theme might set:
 

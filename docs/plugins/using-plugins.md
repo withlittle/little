@@ -81,6 +81,10 @@ so it has no `page.repository.view.url` or `page.repository.edit.url`,
 and none is [copied beside it](../writing/pages-and-files.md#a-pages-file),
 unless its plugin adds one, though it can be read as Markdown there.
 
+To render a plugin's pages with a template of their own, whether it adds
+them or [reads them](#pages-in-other-formats), list it under
+[`theme.templates.plugins`](../themes/making-a-theme.md#choosing-a-pages-template).
+
 ## Pages in other formats
 
 A plugin can read files in a format of its own as pages, by their

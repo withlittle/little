@@ -17,10 +17,13 @@
 //! set them too, to build on another theme, whose settings go beneath its
 //! own: a site whose theme builds on another cascades little -> that theme
 //! -> its theme -> site. Its other settings are the theme's to name, like
-//! its colours, but for `mermaid`, which holds Mermaid's own config, in
+//! its colours, but for two. `mermaid` holds Mermaid's own config, in
 //! Mermaid's own names, like `theme` and `themeVariables`, which each
 //! diagram little draws starts from: little sets none, so a theme can choose
-//! how diagrams look, and a site change it.
+//! how diagrams look, and a site change it. `templates` lists the templates
+//! each page is rendered with (see [`Templates`]): little lists each type of
+//! page's, and a theme or a site can change them, or list a URL's, or a
+//! plugin's.
 //!
 //! `plugins` names each plugin, with its settings: `wasm`, its `.wasm` file
 //! (see `plugin`), by a path from the `little.yml` that names it, or an
@@ -108,13 +111,13 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_perc
 use serde::{Deserialize, Deserializer, de::Error as _};
 use serde_yaml::{Mapping, Value};
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::ErrorKind;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use crate::download;
-use crate::theme::{self, Location};
+use crate::theme::{self, Location, PageType};
 
 /// The config file a theme and a site may each provide.
 pub const CONFIG_FILE: &str = "little.yml";
@@ -168,6 +171,8 @@ pub struct Config {
     /// The extensions to CommonMark each page is written with, from
     /// `site.markdown`.
     pub markdown: Markdown,
+    /// The templates each page is rendered with, from `theme.templates`.
+    pub templates: Templates,
     /// The plugins whose hooks the build calls, from `plugins`, in the
     /// order they're named.
     pub plugins: Vec<Plugin>,
@@ -464,6 +469,74 @@ pub fn leaves_out(entry: &str, url: &str) -> bool {
     (url.strip_prefix(entry)).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
+/// The templates each page is rendered with, from `theme.templates`: each a
+/// list of templates in the theme's `_templates/`, by their names, like
+/// `default.html`, of which a page is rendered with the first the theme has
+/// (see [`theme::Theme`]). One of its three left blank lists none.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(
+    deny_unknown_fields,
+    expecting = "settings, like `urls: { /api: [reference.html] }`"
+)]
+pub struct Templates {
+    /// Those of each type of page, from `types`.
+    #[serde(default, deserialize_with = "or_none")]
+    pub types: HashMap<PageType, Vec<String>>,
+    /// Those of the page at each URL, and of every page under it, from
+    /// `urls`, as they're written, from the root of each version, like
+    /// `/api`.
+    #[serde(default, deserialize_with = "or_none")]
+    pub urls: BTreeMap<String, Vec<String>>,
+    /// Those of every page each plugin makes, by its name, from `plugins`.
+    #[serde(default, deserialize_with = "or_none")]
+    pub plugins: HashMap<String, Vec<String>>,
+}
+
+impl Default for Templates {
+    /// little's own, from `src/little.yml`: each type of page's.
+    fn default() -> Self {
+        templates(&builtin_defaults().theme).expect("src/little.yml lists each type's templates")
+    }
+}
+
+impl Templates {
+    /// The templates of a page of `page_type` that little adds, which has no
+    /// file, the 404 page or a redirect: its type's alone, as it has nothing
+    /// for another page's template to show.
+    pub fn of_type(&self, page_type: PageType) -> &[String] {
+        self.types.get(&page_type).map_or(&[], Vec::as_slice)
+    }
+
+    /// The templates of a page from the source, of `page_type`, at `url`,
+    /// from the root of its version, like `/guide/install`, which `plugin`
+    /// made, if one did, in the order a theme looks for them: those of the
+    /// deepest URL in `urls` that it's at, or under, as a URL in
+    /// `site.search.exclude` leaves out a page; then its plugin's; then its
+    /// type's.
+    pub fn of_page(&self, page_type: PageType, url: &str, plugin: Option<&str>) -> Vec<&str> {
+        // Each URL a page is at or under starts with the one above it, so
+        // the deepest is the longest, but for a `/` at its end.
+        let at = (self.urls.iter())
+            .filter(|(listed, _)| leaves_out(listed, url))
+            .max_by_key(|(listed, _)| listed.trim_end_matches('/').len())
+            .map(|(_, templates)| templates.as_slice());
+        let made = plugin.and_then(|plugin| self.plugins.get(plugin));
+        (at.into_iter().chain(made.map(Vec::as_slice)))
+            .chain([self.of_type(page_type)])
+            .flatten()
+            .map(String::as_str)
+            .collect()
+    }
+
+    /// Every template it lists, for a theme to load each that it has.
+    pub fn listed(&self) -> impl Iterator<Item = &str> {
+        let lists = (self.types.values())
+            .chain(self.urls.values())
+            .chain(self.plugins.values());
+        lists.flatten().map(String::as_str)
+    }
+}
+
 /// What a page's settings say of what little works out for it: whether it
 /// has each thing, from the `enabled` of its group, and which headings its
 /// table of contents lists.
@@ -645,6 +718,12 @@ fn or_false<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Opti
             .map(Some)
             .map_err(D::Error::custom),
     }
+}
+
+/// A setting, or `T`'s default, if it's left blank, as a key that's left
+/// blank is as good as not there.
+fn or_none<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {
+    Ok(Option::deserialize(d)?.unwrap_or_default())
 }
 
 /// `svg`, as config for `markdown` to fill in from `theme.mermaid`, or
@@ -1018,6 +1097,7 @@ fn settle(
     let repo = repo(&site)?;
     let search = search(&site)?;
     let markdown = markdown(&site, &theme)?;
+    let templates = templates(&theme)?;
     let plugins = plugins(&plugin_settings, site_dir)?;
     let versions = versions(&site, &plugins)?;
     let redirects = redirects(&site)?;
@@ -1041,6 +1121,7 @@ fn settle(
         repo,
         search,
         markdown,
+        templates,
         plugins,
         versions,
         redirects,
@@ -1361,6 +1442,14 @@ fn markdown(site: &Mapping, theme: &Mapping) -> Result<Markdown> {
         );
     }
     Ok(markdown)
+}
+
+/// The templates each page is rendered with, from the settings under
+/// `theme.templates`. little's own config lists each type of page's, so a
+/// theme or a site need only write what it changes.
+fn templates(theme: &Mapping) -> Result<Templates> {
+    let settings = theme.get("templates").cloned().unwrap_or_default();
+    serde_path_to_error::deserialize(settings).context("reading `theme.templates`")
 }
 
 /// Mermaid's config, which each diagram starts from, from the settings under
@@ -2295,12 +2384,17 @@ mod tests {
         let cfg = load(&site).unwrap();
         let fancy = Location::Folder(company.join("../fancy"));
         assert_eq!(cfg.themes, [Location::Folder(company.clone()), fancy]);
-        // Less little's Markdown settings, which `markdown_cascades` checks.
+        // Less little's Markdown settings, which `markdown_cascades` checks,
+        // and its templates, which `templates_cascade` does.
         let mut groups = cfg.groups();
         let Some(Value::Mapping(settings)) = groups.get_mut("site") else {
             panic!("`site` should hold settings");
         };
         settings.shift_remove("markdown");
+        let Some(Value::Mapping(settings)) = groups.get_mut("theme") else {
+            panic!("`theme` should hold settings");
+        };
+        settings.shift_remove("templates");
         // little's own version is the one it's built as.
         let version = env!("CARGO_PKG_VERSION");
         assert_eq!(
@@ -3370,6 +3464,131 @@ mod tests {
     }
 
     #[test]
+    fn templates_cascade() {
+        let theme_cfg = "theme:\n  templates:\n    types:\n      home: [landing.html]\n    \
+                         urls:\n      /api: [reference.html]\n    \
+                         plugins:\n      openapi: [openapi.html]\n";
+        let (_tmp, site) = scratch(&[("theme/little.yml", theme_cfg)]);
+        let templates = |settings: &str| {
+            std::fs::write(site.join(CONFIG_FILE), settings).unwrap();
+            load(&site).unwrap().templates
+        };
+        let list = |names: &[&str]| {
+            names
+                .iter()
+                .map(|name| name.to_string())
+                .collect::<Vec<_>>()
+        };
+        let in_theme = "theme:\n  source: ./theme\n";
+
+        // little lists each type of page's, with `default.html` for a page
+        // from the source, and no URL's or plugin's.
+        let littles = templates("");
+        assert_eq!(littles, Templates::default());
+        for (page_type, names) in [
+            (PageType::Home, list(&["home.html", "default.html"])),
+            (PageType::Section, list(&["section.html", "default.html"])),
+            (PageType::Page, list(&["page.html", "default.html"])),
+            (PageType::NotFound, list(&["404.html"])),
+            (PageType::Redirect, list(&["redirect.html"])),
+        ] {
+            assert_eq!(littles.of_type(page_type), names, "{page_type:?}");
+        }
+        assert_eq!(littles.types.len(), 5);
+        assert!(littles.urls.is_empty() && littles.plugins.is_empty());
+
+        // A theme's go over little's, and a site's over its theme's, entry
+        // by entry, and a list replaces the one beneath it.
+        let themes = templates(in_theme);
+        assert_eq!(themes.of_type(PageType::Home), list(&["landing.html"]));
+        assert_eq!(
+            themes.of_type(PageType::Page),
+            littles.of_type(PageType::Page)
+        );
+        assert_eq!(themes.urls["/api"], list(&["reference.html"]));
+        assert_eq!(themes.plugins["openapi"], list(&["openapi.html"]));
+        let sites = templates(&format!(
+            "{in_theme}  templates:\n    urls:\n      /changelog/: [changelog.html]\n      \
+             /api: [api.html, reference.html]\n    plugins:\n      jupyter: [notebook.html]\n"
+        ));
+        assert_eq!(sites.types, themes.types);
+        assert_eq!(sites.urls["/api"], list(&["api.html", "reference.html"]));
+        assert_eq!(sites.urls["/changelog/"], list(&["changelog.html"]));
+        assert_eq!(sites.plugins.len(), 2);
+
+        // A page from the source has its URL's, then its plugin's, then its
+        // type's; the 404 page and a redirect, their type's alone.
+        assert_eq!(
+            sites.of_page(PageType::Section, "/api/", Some("openapi")),
+            [
+                "api.html",
+                "reference.html",
+                "openapi.html",
+                "section.html",
+                "default.html"
+            ]
+        );
+        let changelog = sites.of_page(PageType::Page, "/changelog", Some("csv"));
+        assert_eq!(changelog, ["changelog.html", "page.html", "default.html"]);
+        assert_eq!(sites.of_type(PageType::Redirect), list(&["redirect.html"]));
+
+        // YAML reads `404` as a number, unless it's quoted: either names the
+        // 404 page.
+        for key in ["404", "\"404\""] {
+            let settings = format!("theme:\n  templates:\n    types:\n      {key}: [gone.html]\n");
+            let gone = templates(&settings);
+            assert_eq!(
+                gone.of_type(PageType::NotFound),
+                list(&["gone.html"]),
+                "{key}"
+            );
+        }
+
+        // One left blank lists none, as a site's that are all commented out.
+        let none = templates(&format!(
+            "{in_theme}  templates:\n    urls:\n    plugins:\n"
+        ));
+        assert_eq!(none.types, themes.types);
+        assert!(none.urls.is_empty() && none.plugins.is_empty());
+    }
+
+    #[test]
+    fn bad_templates_explain_themselves() {
+        let (_tmp, site) = scratch(&[]);
+        let reading = |settings: &str| {
+            let message = error(&site, &format!("theme:\n  templates:{settings}\n"));
+            let message = message.strip_prefix("reading `theme.templates`: ");
+            message.expect("the error names the setting").to_string()
+        };
+        // A value where its settings go isn't them.
+        let like = "expected settings, like `urls: { /api: [reference.html] }`";
+        assert_eq!(
+            reading(" true"),
+            format!("invalid type: boolean `true`, {like}")
+        );
+        assert_eq!(
+            reading(" [reference.html]"),
+            format!("invalid type: sequence, {like}")
+        );
+        // Each is a list, even of one.
+        assert_eq!(
+            reading("\n    urls:\n      /api: reference.html"),
+            "urls./api: invalid type: string \"reference.html\", expected a sequence"
+        );
+        // A type of page is one of little's.
+        assert_eq!(
+            reading("\n    types:\n      post: [post.html]"),
+            "types.post: there's no type of page `post`: the types are `home`, `section`, \
+             `page`, `404`, `redirect`"
+        );
+        // And it has no other setting.
+        assert_eq!(
+            reading("\n    files:\n      /api.md: [reference.html]"),
+            "files: unknown field `files`, expected one of `types`, `urls`, `plugins`"
+        );
+    }
+
+    #[test]
     fn markdown_cascades() {
         let (_tmp, site) = scratch(&[("theme/little.yml", "site: { markdown: { math: tex } }\n")]);
         let markdown = |site_cfg: &str| {
@@ -4062,9 +4281,11 @@ mod tests {
         assert_eq!(value(&site, "source.exclude"), Some(&none));
         assert_eq!(get(&site, "destination.directory"), Some("./dist"));
         let number = |path: &str| value(&site, path).and_then(Value::as_u64);
-        // The built-in theme, whose settings are its own, and no plugins.
+        // The built-in theme, whose settings are its own, but for the
+        // templates each type of page is rendered with, and no plugins.
         assert_eq!(value(&theme, "enabled"), Some(&true.into()));
-        assert_eq!(theme.len(), 1);
+        let settings: Vec<&str> = theme.keys().filter_map(Value::as_str).collect();
+        assert_eq!(settings, ["enabled", "templates"]);
         assert!(plugins.is_empty());
         assert_eq!(get(&site, "serve.host"), Some("127.0.0.1"));
         assert_eq!(number("serve.port"), Some(8080));

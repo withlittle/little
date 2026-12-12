@@ -107,7 +107,7 @@ template, like adding an analytics script to its `<head>`, add a
 stylesheet, or leave a file out. Each must be in `_templates/`,
 `_static/`, or `_sass/`, as in a
 [theme's folder](../themes/making-a-theme.md), at a path as for
-[`files`](#files), and `_templates/default.html` must stay.
+[`files`](#files).
 
 ## files
 
