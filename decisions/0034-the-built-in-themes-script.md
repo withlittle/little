@@ -8,11 +8,7 @@
   [0040](./0040-versions-from-git-refs.md), whose script also closes the
   menu of versions on a click elsewhere, or Escape, and by
   [0059](./0059-the-menu-of-versions-as-a-popover.md), which leaves that
-  to the browser, and by
-  [0104](./0104-what-the-built-in-theme-says-in-theme-text.md), whose
-  script names each button to copy code, and says it's copied, in the
-  words a page gives it, from `theme.text`, and adds no button to a page
-  that gives none
+  to the browser
 - Date: 2026-10-10
 - Amends: [0033](./0033-the-built-in-themes-design.md)
 

@@ -66,9 +66,7 @@ To restyle it further, [build a theme on it](#building-on-another-theme),
 and link a stylesheet of your own from a copy of its
 [`default.html`](https://github.com/withlittle/little/blob/main/theme/_templates/default.html).
 Keep the `<style>` there that writes the site's settings into the page, as
-the stylesheet has no colours without them, and `data-code-copy` and
-`data-code-copied` on its `<article>`, which the script names its
-[copy buttons](../writing/code.md#copying-code) from. Its
+the stylesheet has no colours without them. Its
 [CSS](https://github.com/withlittle/little/blob/main/theme/_static/assets/style.css)
 is in cascade layers, so CSS outside a layer wins over it, however specific
 its selectors. Yours can't override the few declarations it marks

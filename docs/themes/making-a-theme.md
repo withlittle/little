@@ -159,11 +159,7 @@ The built-in theme's
 is like this.
 
 `theme` is yours: name its settings as you like, for whatever your theme
-draws, like its colours, or its footer's links, and for what it says, as
-the built-in theme's
-[`text`](../getting-started/configuring.md#changing-what-the-theme-says)
-is, so a site in another language can translate it. Your templates get
-them as
+draws, like its colours, or its footer's links. Your templates get them as
 [`theme`](../reference/template-data.md#theme), like `{{ theme.accent }}`,
 and a site changes one under `theme` in its own `little.yml`. little reads
 only four of them:
