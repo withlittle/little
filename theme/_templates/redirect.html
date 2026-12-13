@@ -6,8 +6,7 @@
     nav, as a reader sees it for a moment, if at all. page.redirect.url has
     the path of the site's `url`, as little's other URLs have, and
     page.redirect.title is the title of the page there, if it's one of the
-    site's. What it says is theme.text.redirect's: its title, where that
-    page has none, and a phrase, with the link where its {page} is. -#}
+    site's. -#}
 <!doctype html>
 <html lang="{{ site.language }}{% if site.territory %}-{{ site.territory }}{% endif %}">
 <head>
@@ -19,13 +18,12 @@
   {%- if site.generator.enabled %}
   <meta name="generator" content="{{ site.generator.name }} {{ site.generator.version }}">
   {%- endif %}
-  <title>{{ page.redirect.title | default(theme.text.redirect.title) }} · {{ site.name }}</title>
+  <title>{{ page.redirect.title | default('Redirecting') }} · {{ site.name }}</title>
   {# The page it leads to, whichever heading it leads to there. #}
   <link rel="canonical" href="{{ page.redirect.url | split('#') | first | absolute_url }}">
   <meta http-equiv="refresh" content="0; url={{ page.redirect.url }}">
 </head>
 <body>
-  {%- set moved = theme.text.redirect.moved | split("{page}", 1) %}
-  <p>{{ moved[0] }}{% if moved | length > 1 %}<a href="{{ page.redirect.url }}">{{ page.redirect.title or page.redirect.url }}</a>{{ moved[1] }}{% endif %}</p>
+  <p>This page has moved to <a href="{{ page.redirect.url }}">{{ page.redirect.title or page.redirect.url }}</a>.</p>
 </body>
 </html>
