@@ -22,7 +22,10 @@
   look from a system of tokens, whose settings a site sets, and has alerts
   and code in colours of its own, and by
   [0101](./0101-diagrams-in-the-built-in-themes-colours.md), which shows
-  five types of diagram in the theme's colours, without a card
+  five types of diagram in the theme's colours, without a card, and by
+  [0104](./0104-what-the-built-in-theme-says-in-theme-text.md), which has
+  each phrase the theme says, like "Skip to content", in `theme.text`, for
+  a site to change
 - Date: 2026-10-10
 - Amends: [0023](./0023-highlighting-code.md),
   [0024](./0024-jupyter-notebooks.md)

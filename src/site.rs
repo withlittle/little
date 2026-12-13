@@ -6461,6 +6461,193 @@ mod tests {
     }
 
     #[test]
+    fn a_site_words_what_the_builtin_theme_says() {
+        let (_tmp, site) = scratch(&[
+            (
+                "little.yml",
+                "site:\n  redirects:\n    - { to: /guide, from: [/old] }\n\
+                 theme:\n  text:\n    \
+                   outline:\n      title: Sur cette page\n    \
+                   pager:\n      next: Suivant\n    \
+                   footer:\n      generator: \"{name} a construit ce site.\"\n    \
+                   redirect:\n      moved: Cette page a déménagé.\n",
+            ),
+            ("docs/README.md", "# Home\n\n## Start\n"),
+            ("docs/guide.md", "# Guide\n"),
+        ]);
+        build(&site).unwrap();
+        let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
+        let home = read("index.html");
+
+        // A phrase the site sets is the site's, wherever the theme says it,
+        // and the rest are the theme's still.
+        for said in [
+            "<summary>Sur cette page</summary>",
+            "<nav aria-label=\"Sur cette page\">",
+            "<h2 class=\"toc-title\" id=\"_toc\">Sur cette page</h2>",
+            "<span class=\"pager-label\">Suivant<svg",
+            "<a class=\"skip-link\" href=\"#_main\">Skip to content</a>",
+            "data-code-copy=\"Copy code\" data-code-copied=\"Copied\"",
+        ] {
+            assert_eq!(home.matches(said).count(), 1, "{said} in {home}");
+        }
+        assert!(!home.contains("On this page"), "{home}");
+
+        // What a phrase is about is written where its name is, here a link
+        // to little, first; and a phrase that leaves its name out is all
+        // that's said, so this redirect's page has no link.
+        let manual = "https://withlittle.github.io/little/";
+        let credit = format!("<span><a href=\"{manual}\">little</a> a construit ce site.</span>");
+        assert_eq!(home.matches(&credit).count(), 1, "{home}");
+        let redirect = read("old/index.html");
+        assert!(
+            redirect.contains("<p>Cette page a déménagé.</p>"),
+            "{redirect}"
+        );
+        assert!(!redirect.contains("<a "), "{redirect}");
+    }
+
+    #[test]
+    fn the_builtin_theme_says_nothing_but_its_text() {
+        use html5gum::{Token, Tokenizer};
+        use regex::Regex;
+
+        /// `text`, with a mark in place of each phrase, like `«4»`, before
+        /// the names the phrase has in braces. `marks` lists each, by its
+        /// phrase's key.
+        fn marked(text: &Value, key: &str, marks: &mut Vec<(String, String)>) -> Value {
+            let Value::Mapping(group) = text else {
+                let phrase = text.as_str().expect("a phrase is text");
+                let names: String = (phrase.split('{').skip(1))
+                    .filter_map(|rest| rest.split_once('}'))
+                    .map(|(name, _)| format!(" {{{name}}}"))
+                    .collect();
+                let mark = format!("«{}»", marks.len());
+                marks.push((key.to_string(), mark.clone()));
+                return Value::String(mark + &names);
+            };
+            let phrases = group.iter().map(|(name, phrase)| {
+                let key = format!("{key}.{}", name.as_str().unwrap());
+                (name.clone(), marked(phrase, &key, marks))
+            });
+            Value::Mapping(phrases.collect())
+        }
+
+        // A site in Greek, with each part the theme draws: a nav, versions,
+        // a repository, a notice, links in its footer, and redirects, to a
+        // page, and to another site. In place of each of the theme's phrases
+        // it has a mark.
+        let theme: Value = serde_yaml::from_str(crate::theme::builtin::CONFIG).unwrap();
+        let mut marks = Vec::new();
+        let text = marked(&theme["theme"]["text"], "theme.text", &mut marks);
+        let elsewhere = "https://example.com/";
+        let mut config: Value = serde_yaml::from_str(&format!(
+            "site:\n  \
+               name: Τεκμηρίωση\n  \
+               repository:\n    url: https://github.com/o/r\n  \
+               copyright: {{ holder: Εταιρεία, rights: Με επιφύλαξη. }}\n  \
+               generator: {{ name: λίγο }}\n  \
+               error: {{ title: Δεν βρέθηκε, description: Η σελίδα δεν υπάρχει. }}\n  \
+               redirects:\n    \
+                 - {{ to: /guide/install, from: [/old] }}\n    \
+                 - {{ to: \"{elsewhere}\", from: [/away] }}\n  \
+               versions:\n    \
+                 - {{ title: \"2.0\", url: /2.0 }}\n    \
+                 - {{ title: \"1.4\", url: /, ref: v1.4 }}\n\
+             theme:\n  \
+               footer: {{ links: [{{ title: Απόρρητο, url: /guide/ }}] }}\n"
+        ))
+        .unwrap();
+        config["theme"]["text"] = text;
+        let config = serde_yaml::to_string(&config).unwrap();
+        let pages = [
+            ("docs/README.md", "# Αρχική\n\n## Ενότητα\n\nΚείμενο.\n"),
+            (
+                "docs/guide/README.md",
+                "# Οδηγός\n\n## Ενότητα\n\nΚείμενο.\n",
+            ),
+            (
+                "docs/guide/install.md",
+                "# Εγκατάσταση\n\n## Ενότητα\n\nΚείμενο.\n",
+            ),
+        ];
+        let mut new = vec![("little.yml", config.as_str())];
+        new.extend(pages);
+        let (_tmp, site) = versioned_site(&pages, &new);
+        build(&site).unwrap();
+
+        // No page says a word in Latin letters, in its text or in what names
+        // a part of it, so each word is the site's, or one of the marks. The
+        // address a redirect leads to, on another site, is the site's too.
+        // The link beside each heading is in the page's content, which the
+        // theme doesn't write: comrak names it, in English.
+        let dist = site.join("dist");
+        let mut said = String::new();
+        for file in files_in(&dist) {
+            if !file.ends_with(".html") {
+                continue;
+            }
+            let html = fs::read_to_string(dist.join(&file)).unwrap();
+            let mut code = 0;
+            for token in Tokenizer::new(&html).flatten() {
+                let texts: Vec<String> = match token {
+                    Token::StartTag(tag) => {
+                        if matches!(tag.name.as_slice(), b"script" | b"style") {
+                            code += 1;
+                        }
+                        let class = tag.attributes.get(b"class".as_slice());
+                        let names: &[&str] = match class {
+                            Some(class) if **class == b"anchor" => &[],
+                            _ => &["aria-label", "title", "alt", "placeholder"],
+                        };
+                        (names.iter())
+                            .filter_map(|name| tag.attributes.get(name.as_bytes()))
+                            .map(|value| String::from_utf8_lossy(value).into_owned())
+                            .collect()
+                    }
+                    Token::EndTag(tag) => {
+                        if matches!(tag.name.as_slice(), b"script" | b"style") {
+                            code -= 1;
+                        }
+                        Vec::new()
+                    }
+                    Token::String(text) if code == 0 => {
+                        vec![String::from_utf8_lossy(&text).into_owned()]
+                    }
+                    _ => Vec::new(),
+                };
+                for text in texts {
+                    let text = text.replace(elsewhere, "");
+                    assert!(
+                        !text.contains(|c: char| c.is_ascii_alphabetic()),
+                        "{text:?} in {file}"
+                    );
+                }
+            }
+            said.push_str(&html);
+        }
+
+        // And each phrase is said on one of them, so `theme.text` holds
+        // none the theme doesn't use.
+        assert!(!marks.is_empty());
+        for (key, mark) in &marks {
+            assert!(said.contains(mark), "{key} isn't on any page");
+        }
+
+        // Its script says nothing of its own either: it names a button, and
+        // says what it's done, with what a page gives it.
+        let (_, script) = (crate::theme::builtin::STATIC.iter())
+            .find(|(path, _)| *path == "assets/script.js")
+            .unwrap();
+        let script = std::str::from_utf8(script).unwrap();
+        let says = Regex::new(
+            r#"(?:textContent|innerText)\s*=\s*["'`][^"'`]|setAttribute\(\s*["'](?:aria-label|title|alt|placeholder)["']\s*,\s*["'`]"#,
+        )
+        .unwrap();
+        assert!(!says.is_match(script), "{:?}", says.find(script));
+    }
+
+    #[test]
     fn a_theme_gets_what_built_the_site_unless_the_site_turns_it_off() {
         // A theme that writes all it's given, and tests none of it.
         let (_tmp, site) = scratch(&[
@@ -8869,8 +9056,8 @@ mod tests {
         let latest = read("guide.html");
         assert!(
             latest.contains(
-                "<button type=\"button\" popovertarget=\"_versions\">\
-                 <span class=\"visually-hidden\">Version </span>1.4 (Latest)</button>"
+                "<button type=\"button\" popovertarget=\"_versions\" \
+                 aria-label=\"Version 1.4 (Latest)\">1.4 (Latest)</button>"
             ),
             "{latest}"
         );

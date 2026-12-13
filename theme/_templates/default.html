@@ -29,6 +29,17 @@
 {%- endif -%}
 {%- endmacro -%}
 
+{#- What the theme itself says is theme.text's, a phrase for each part of
+    the page, so a site can say each in its own words, or its own language.
+    This writes a phrase that has something of the page's in it, like a
+    link, where its {name} is: what the phrase says before the name, what
+    the caller writes, and what the phrase says after. A phrase that leaves
+    the name out is written as it is. -#}
+{%- macro phrase(text, name) -%}
+{%- set parts = text | split("{" ~ name ~ "}", 1) -%}
+{{ parts[0] }}{% if parts | length > 1 %}{{ caller() }}{{ parts[1] }}{% endif %}
+{%- endmacro -%}
+
 {#- page.outline.items is shaped like site.navigation.items: each ### is a
     child of the ## above it, and each item's url is its heading's
     #fragment. -#}
@@ -190,7 +201,7 @@
   </style>
 </head>
 <body>
-  <a class="skip-link" href="#_main">Skip to content</a>
+  <a class="skip-link" href="#_main">{{ theme.text.content.skip }}</a>
 
   <header class="site-header">
     <div class="site-header-inner">
@@ -201,16 +212,18 @@
         {% if has_nav %}
         {# Opens the nav as a drawer where there's no room to show it beside
            the page. A popover needs no script. #}
-        <button class="icon-button menu-button" type="button" popovertarget="_nav" aria-label="Menu">{{ icon("menu") }}</button>
+        <button class="icon-button menu-button" type="button" popovertarget="_nav" aria-label="{{ theme.text.navigation.open }}">{{ icon("menu") }}</button>
         {% endif %}
         {% if versions %}
         {# The site's name, and the version this is, which opens a list of
            them all. A popover needs no script, and closes on a click
-           elsewhere, or Escape. #}
+           elsewhere, or Escape. The button shows the version alone, and
+           names itself in full, like "Version 1.4", as a phrase, which puts
+           the version where its language does. #}
         <div class="brand-group">
           {{ brand() }}
           <div class="version-menu">
-            <button type="button" popovertarget="_versions"><span class="visually-hidden">Version </span>{{ site.version }}</button>
+            <button type="button" popovertarget="_versions" aria-label="{{ theme.text.version.title | replace('{version}', site.version | string) }}">{{ site.version }}</button>
             <ul id="_versions" popover>
               {% for version in versions %}
               <li><a href="{{ version.url }}"{% if version.title == site.version %} aria-current="true"{% endif %}>{{ version.title }}</a></li>
@@ -230,8 +243,8 @@
       {% endif %}
       <div class="header-actions">
         {# Switches between light and dark; it needs the theme's script. #}
-        <button class="icon-button theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false">{{ icon("sun") }}{{ icon("moon") }}</button>
-        {% if site.repository.url %}<a class="icon-button repo-link" href="{{ site.repository.url }}" aria-label="Repository">{{ icon("repo") }}</a>{% endif %}
+        <button class="icon-button theme-toggle" type="button" aria-label="{{ theme.text.colors.dark }}" aria-pressed="false">{{ icon("sun") }}{{ icon("moon") }}</button>
+        {% if site.repository.url %}<a class="icon-button repo-link" href="{{ site.repository.url }}" aria-label="{{ theme.text.repository.title }}">{{ icon("repo") }}</a>{% endif %}
       </div>
     </div>
     {% if site.search.enabled %}
@@ -243,10 +256,10 @@
 
   <div class="layout">
     {% if has_nav %}
-    <nav class="sidebar" id="_nav" aria-label="Main" popover>
+    <nav class="sidebar" id="_nav" aria-label="{{ theme.text.navigation.title }}" popover>
       <div class="sidebar-top">
         {{ brand() }}
-        <button class="icon-button" type="button" popovertarget="_nav" popovertargetaction="hide" aria-label="Close menu">{{ icon("close") }}</button>
+        <button class="icon-button" type="button" popovertarget="_nav" popovertargetaction="hide" aria-label="{{ theme.text.navigation.close }}">{{ icon("close") }}</button>
       </div>
       {# The current page is the item of site.navigation.items whose url
          matches page.url. A folder without a README is a plain label, and
@@ -290,14 +303,14 @@
            the version, and links to the one at the root. #}
         {% set root_version = versions | selectattr("root") | first %}
         {% if root_version and site.version != root_version.title %}
-        <p class="version-note" role="note">These docs are for version <strong>{{ site.version }}</strong>. <a href="{{ root_version.url }}">Go to version {{ root_version.title }}</a></p>
+        <p class="version-note" role="note">{% call phrase(theme.text.version.note, "version") %}<strong>{{ site.version }}</strong>{% endcall %} <a href="{{ root_version.url }}">{{ theme.text.version.root | replace("{version}", root_version.title | string) }}</a></p>
         {% endif %}
 
         {# page.breadcrumb.items is what's above this page in the nav, from
            the top down; the home page has none, nor has a page that turns
            them off. Folders without a README are labels. #}
         {% if page.breadcrumb.items %}
-        <nav class="breadcrumbs" aria-label="Breadcrumbs">
+        <nav class="breadcrumbs" aria-label="{{ theme.text.breadcrumb.title }}">
           <ol>
             {% for crumb in page.breadcrumb.items %}
             <li>{% if crumb.url %}<a href="{{ crumb.url }}">{{ breakable(crumb.title) }}</a>{% else %}{{ breakable(crumb.title) }}{% endif %}</li>
@@ -311,12 +324,15 @@
            folds up above it. #}
         {% if page.outline.items %}
         <details class="toc-inline">
-          <summary>On this page</summary>
-          <nav aria-label="On this page">{{ toc_list(page.outline.items) }}</nav>
+          <summary>{{ theme.text.outline.title }}</summary>
+          <nav aria-label="{{ theme.text.outline.title }}">{{ toc_list(page.outline.items) }}</nav>
         </details>
         {% endif %}
 
-        <article class="content">
+        {# The theme's script adds a button to copy each code block. It
+           can't read theme.text, so what the button says is written here,
+           for it to read. #}
+        <article class="content" data-code-copy="{{ theme.text.code.copy }}" data-code-copied="{{ theme.text.code.copied }}">
           {% block content %}{{ page.content | safe }}{% endblock %}
         </article>
 
@@ -326,24 +342,24 @@
         {% set file = page.repository %}
         {% if file.edit.url or file.view.url %}
         <div class="page-links">
-          {% if file.edit.url %}<a href="{{ file.edit.url }}">{{ icon("edit") }}<span>Edit this page</span></a>{% endif %}
-          {% if file.view.url %}<a href="{{ file.view.url }}">{{ icon("source") }}<span>View source of this page</span></a>{% endif %}
+          {% if file.edit.url %}<a href="{{ file.edit.url }}">{{ icon("edit") }}<span>{{ theme.text.repository.edit }}</span></a>{% endif %}
+          {% if file.view.url %}<a href="{{ file.view.url }}">{{ icon("source") }}<span>{{ theme.text.repository.view }}</span></a>{% endif %}
         </div>
         {% endif %}
 
         {# page.previous and page.next follow the nav from top to bottom; the
            first page has no previous, and the last no next. #}
         {% if page.previous or page.next %}
-        <nav class="pager" aria-label="Previous and next pages">
+        <nav class="pager" aria-label="{{ theme.text.pager.title }}">
           {% if page.previous %}
           <a class="pager-prev" href="{{ page.previous.url }}" rel="prev">
-            <span class="pager-label">{{ icon("prev") }}Previous</span>
+            <span class="pager-label">{{ icon("prev") }}{{ theme.text.pager.previous }}</span>
             <span class="pager-title">{{ breakable(page.previous.title) }}</span>
           </a>
           {% endif %}
           {% if page.next %}
           <a class="pager-next" href="{{ page.next.url }}" rel="next">
-            <span class="pager-label">Next{{ icon("next") }}</span>
+            <span class="pager-label">{{ theme.text.pager.next }}{{ icon("next") }}</span>
             <span class="pager-title">{{ breakable(page.next.title) }}</span>
           </a>
           {% endif %}
@@ -353,7 +369,7 @@
 
       {% if page.outline.items %}
       <nav class="toc" aria-labelledby="_toc">
-        <h2 class="toc-title" id="_toc">On this page</h2>
+        <h2 class="toc-title" id="_toc">{{ theme.text.outline.title }}</h2>
         {{ toc_list(page.outline.items) }}
       </nav>
       {% endif %}
@@ -387,14 +403,14 @@
         <p class="footer-copyright">&copy; {{ site.modified | default(site.built) | dateformat(format="%Y") }} {{ holder }}{% if not holder is endingwith(".") %}.{% endif %}{% if copyright.rights %} {{ copyright.rights }}{% endif %}</p>
         {% endif %}
         {# What built the site, as `site.generator` names it, with a link to
-           it. #}
+           it, where the phrase has its {name}. #}
         {% if site.generator.enabled %}
-        <p class="footer-generator">{{ icon("heart") }}<span>Built with <a href="{{ site.generator.url }}">{{ site.generator.name }}</a>.</span></p>
+        <p class="footer-generator">{{ icon("heart") }}<span>{% call phrase(theme.text.footer.generator, "name") %}<a href="{{ site.generator.url }}">{{ site.generator.name }}</a>{% endcall %}</span></p>
         {% endif %}
       </div>
       {% endif %}
       {% if links %}
-      <nav class="footer-links" aria-label="Footer">
+      <nav class="footer-links" aria-label="{{ theme.text.footer.title }}">
         <ul>
           {% for link in links %}
           <li><a href="{{ link.url | url }}"{% if link.url | url == page.url %} aria-current="page"{% endif %}>{{ link.title }}</a></li>
