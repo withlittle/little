@@ -647,6 +647,22 @@ fn reads_tables_markdown_cant_hold_as_well_as_it_can() {
              Markdown's tables have one header row"
         ]
     );
+    // So is a header row with no cells, like a stray `|`: the warning names
+    // the table's line, as the row has no cell to name.
+    let (parts, warnings) = read_with("| a | b |\n|\n|---+---|\n| c | d |\n", "{}");
+    assert_eq!(
+        parts,
+        [Part::Markdown(
+            "| a | b |\n| --- | --- |\n|  |  |\n| c | d |\n".into()
+        )]
+    );
+    assert_eq!(
+        warnings,
+        [
+            "page.org:1: joined the table's header rows after the first to its body, as \
+             Markdown's tables have one header row"
+        ]
+    );
     let (html, warnings) = warned("+---+---+\n| a | b |\n+---+---+\n");
     assert_eq!(
         html,
