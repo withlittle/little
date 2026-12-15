@@ -71,6 +71,10 @@ For the first example above, where `src/lib.rs` declares `mod config;` and
 - `api/site/README.md`, for `site`, which declares a module, the same way.
 - `api/site/versions.md`, for that module, in `src/site/versions.rs`.
 
+A module named `index` or `readme` has its page in a folder of its name,
+like `api/index/README.md`, at `/api/index/`, since `api/index.md` would be
+the crate's own page.
+
 It finds each module as rustc does, from the `mod` that declares it, in
 `config.rs`, `config/mod.rs`, the file a `#[path]` names, or inline, so a
 file no `mod` declares, like one in `src/bin/`, isn't read. Every module it

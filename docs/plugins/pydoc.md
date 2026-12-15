@@ -51,6 +51,10 @@ For the example above, with `mypackage/solvers/base.py`, it adds:
 - `mypackage/solvers/base.md`, at `/mypackage/solvers/base`, for the
   module.
 
+A module named `index` or `readme` has its page in a folder of its name,
+like `mypackage/index/README.md`, at `/mypackage/index/`, since
+`mypackage/index.md` would be the package's own page.
+
 It skips modules and folders whose names start with `_` or `.`, and folders
 without an `__init__.py`, which aren't packages. A module it can't read or
 parse is [warned of](using-plugins.md#when-a-plugin-fails), and left out.

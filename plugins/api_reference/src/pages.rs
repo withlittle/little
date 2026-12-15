@@ -58,6 +58,18 @@ pub fn last(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
+/// The path of the page of the module at `path`, like `mypackage/config`,
+/// from the folder the pages go in: `mypackage/config.md`. One named
+/// `index` or `README` is the `README.md` of a folder of its name, as
+/// little would read `index.md` or `README.md` as its folder's own page.
+pub fn module_page(path: &str) -> String {
+    let name = last(path);
+    match name == "index" || name.eq_ignore_ascii_case("readme") {
+        true => format!("{path}/README.md"),
+        false => format!("{path}.md"),
+    }
+}
+
 /// The relative link from the page at `from` to the one at `to`, each a
 /// path from the source's folder, like `../config.md`.
 pub fn relative(from: &str, to: &str) -> String {
@@ -144,6 +156,19 @@ mod tests {
         assert_eq!(parent("config"), "");
         assert_eq!(last("internal/config"), "config");
         assert_eq!(last("config"), "config");
+    }
+
+    #[test]
+    fn a_module_named_for_a_folders_own_page_has_a_folder_of_its_own() {
+        assert_eq!(module_page("mypackage/config"), "mypackage/config.md");
+        assert_eq!(module_page("mypackage/index"), "mypackage/index/README.md");
+        assert_eq!(module_page("index"), "index/README.md");
+        assert_eq!(
+            module_page("mypackage/Readme"),
+            "mypackage/Readme/README.md"
+        );
+        // little reads a `README` whatever its case, but only `index` as it is.
+        assert_eq!(module_page("mypackage/Index"), "mypackage/Index.md");
     }
 
     #[test]
