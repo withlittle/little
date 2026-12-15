@@ -1111,7 +1111,9 @@ fn read_source(
         }
         kept
     });
-    for entry in entries.filter_map(Result::ok) {
+    for entry in entries {
+        // A folder that can't be read stops the build, as a file that can't does.
+        let entry = entry.with_context(|| format!("reading {}", describe(source_dir)))?;
         let path = entry.path();
         // A link to a file counts as the file, as it always has for pages.
         if path.is_file() {
@@ -1162,7 +1164,11 @@ fn read_source(
                 continue;
             }
         };
-        let text = String::from_utf8(contents).with_context(|| format!("reading {origin}"))?;
+        let mut text = String::from_utf8(contents).with_context(|| format!("reading {origin}"))?;
+        // Some editors start a file with a byte order mark, which isn't its text.
+        if text.starts_with('\u{feff}') {
+            text.remove(0);
+        }
         documents.push((rel, origin, added, text, format));
     }
     // The version's own file at the path of one of the theme's is the one
@@ -3914,6 +3920,33 @@ mod tests {
         let expected = "little can't build a site without a theme (`theme.enabled: false`) yet";
         assert_eq!(message, expected);
         assert!(!site.join("dist").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cant_be_read_stops_the_build() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (_tmp, site) = scratch(&[
+            ("little.yml", IN_THEME),
+            ("docs/README.md", "# Home\n"),
+            ("docs/guide/install.md", "# Install\n"),
+            ("theme/_templates/default.html", "{{ page.title }}"),
+        ]);
+        let guide = site.join("docs/guide");
+        let chmod = |mode| fs::set_permissions(&guide, fs::Permissions::from_mode(mode)).unwrap();
+        chmod(0o000);
+        // Root reads it all the same, so has nothing to check.
+        let built = fs::read_dir(&guide).is_err().then(|| build(&site));
+        // So the scratch folder can be deleted.
+        chmod(0o755);
+
+        if let Some(built) = built {
+            let message = format!("{:#}", built.unwrap_err());
+            let expected = format!("reading {}: ", site.join("docs").display());
+            assert!(message.starts_with(&expected), "{message}");
+            assert!(message.contains(&guide.display().to_string()), "{message}");
+        }
     }
 
     #[test]
@@ -6900,6 +6933,28 @@ mod tests {
         let message = format!("{:#}", build(&site).unwrap_err());
         let expected = format!("rendering {}: parsing frontmatter: ", readme.display());
         assert!(message.starts_with(&expected), "{message}");
+    }
+
+    #[test]
+    fn a_page_can_start_with_a_byte_order_mark() {
+        // As some editors save a file: its frontmatter is still read.
+        let (_tmp, site) = scratch(&[
+            ("little.yml", IN_THEME),
+            (
+                "docs/README.md",
+                "\u{feff}---\ntitle: Welcome\n---\n# Home\n",
+            ),
+            (
+                "theme/_templates/default.html",
+                "{{ page.title }}: {{ page.content | safe }}",
+            ),
+        ]);
+
+        build(&site).unwrap();
+
+        let home = fs::read_to_string(site.join("dist/index.html")).unwrap();
+        assert!(home.starts_with("Welcome: <h1"), "{home}");
+        assert!(!home.contains("title:"), "{home}");
     }
 
     #[test]

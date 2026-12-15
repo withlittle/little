@@ -86,7 +86,8 @@ impl Converter<'_> {
             let head = first.remove(0);
             if let Some(next) = first.first() {
                 self.warn(
-                    start(&next[0]),
+                    // A row can have no cells, like a line that's only `|`.
+                    next.first().map_or_else(|| start(node), start),
                     "joined the table's header rows after the first to its body, as Markdown's \
                      tables have one header row",
                 );
