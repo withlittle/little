@@ -1004,6 +1004,47 @@ components:
     assert_eq!(warnings, Vec::<String>::new());
 }
 
+#[test]
+fn an_all_of_of_only_a_named_schema_is_shown_as_that_schema() {
+    // As a 3.0 document writes a `$ref` with a description, which it can't
+    // have beside it: its fields are under its own heading alone.
+    let openapi = "openapi: 3.0.3
+info: {title: Orders, version: '1'}
+components:
+  schemas:
+    Order:
+      type: object
+      properties:
+        customer:
+          description: Who placed it.
+          allOf: [{$ref: '#/components/schemas/Customer'}]
+        buyers:
+          type: array
+          items:
+            allOf: [{$ref: '#/components/schemas/Customer'}]
+    Customer:
+      type: object
+      properties:
+        name: {type: string}
+        referrer:
+          description: Who referred them.
+          allOf: [{$ref: '#/components/schemas/Customer'}]
+";
+    let (page, warnings) = page("wrapped", "openapi.yaml", openapi);
+    assert_has(
+        &page,
+        &[
+            "### `Order`",
+            "| `customer` | [`Customer`](<#customer>) | no | Who placed it. |\n\
+             | `buyers` | array of [`Customer`](<#customer>) | no |  |\n\n",
+            "### `Customer`",
+            "| `name` | `string` | no |  |\n\
+             | `referrer` | [`Customer`](<#customer>) | no | Who referred them. |\n",
+        ],
+    );
+    assert_eq!(warnings, Vec::<String>::new());
+}
+
 const AUTH: &str = r#"openapi: 3.1.0
 info: {title: Auth, version: '1'}
 security:

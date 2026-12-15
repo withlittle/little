@@ -435,10 +435,24 @@ impl<'a> Writer<'a> {
         sentences(&facts)
     }
 
-    /// The schema `schema` is, if it's written where it's used: if it's not
-    /// a `$ref`, or it's one to a schema with no name, or any, if it's a
-    /// `member` of an `allOf`, but not one in `stack`; with where it is, if
-    /// a `$ref` led there.
+    /// Is `schema` only an `allOf` of one schema with a name, with no
+    /// fields of its own? OpenAPI 3.0 writes a `$ref` that way, to say
+    /// something beside it, like its description.
+    fn wraps(&mut self, schema: Node<'a>) -> bool {
+        let mut members = schema.items_at("allOf");
+        let (Some(member), None) = (members.next(), members.next()) else {
+            return false;
+        };
+        schema.get("properties").is_none()
+            && member.reference().is_some()
+            && (self.follow(member)).is_some_and(|followed| self.named(&followed.chain).is_some())
+    }
+
+    /// The schema `schema` is, if it's written where it's used: if it's
+    /// neither a `$ref` nor only an `allOf` of a schema with a name, or
+    /// it's a `$ref` to a schema with no name, or any, if it's a `member`
+    /// of an `allOf`, but not one in `stack`; with where it is, if a `$ref`
+    /// led there.
     pub fn expand(
         &mut self,
         schema: Node<'a>,
@@ -446,7 +460,7 @@ impl<'a> Writer<'a> {
         member: bool,
     ) -> Option<(Node<'a>, Option<Location>)> {
         if schema.reference().is_none() {
-            return Some((schema, None));
+            return (member || !self.wraps(schema)).then_some((schema, None));
         }
         let followed = self.follow(schema)?;
         if !member && self.named(&followed.chain).is_some() {
