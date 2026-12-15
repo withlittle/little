@@ -1162,7 +1162,11 @@ fn read_source(
                 continue;
             }
         };
-        let text = String::from_utf8(contents).with_context(|| format!("reading {origin}"))?;
+        let mut text = String::from_utf8(contents).with_context(|| format!("reading {origin}"))?;
+        // Some editors start a file with a byte order mark, which isn't its text.
+        if text.starts_with('\u{feff}') {
+            text.remove(0);
+        }
         documents.push((rel, origin, added, text, format));
     }
     // The version's own file at the path of one of the theme's is the one
@@ -6900,6 +6904,28 @@ mod tests {
         let message = format!("{:#}", build(&site).unwrap_err());
         let expected = format!("rendering {}: parsing frontmatter: ", readme.display());
         assert!(message.starts_with(&expected), "{message}");
+    }
+
+    #[test]
+    fn a_page_can_start_with_a_byte_order_mark() {
+        // As some editors save a file: its frontmatter is still read.
+        let (_tmp, site) = scratch(&[
+            ("little.yml", IN_THEME),
+            (
+                "docs/README.md",
+                "\u{feff}---\ntitle: Welcome\n---\n# Home\n",
+            ),
+            (
+                "theme/_templates/default.html",
+                "{{ page.title }}: {{ page.content | safe }}",
+            ),
+        ]);
+
+        build(&site).unwrap();
+
+        let home = fs::read_to_string(site.join("dist/index.html")).unwrap();
+        assert!(home.starts_with("Welcome: <h1"), "{home}");
+        assert!(!home.contains("title:"), "{home}");
     }
 
     #[test]
