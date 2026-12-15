@@ -496,6 +496,9 @@ impl<'a> Writer<'a> {
             }
             return;
         }
+        // The members of its `allOf` stay on the stack while its fields are
+        // followed, so a field of one that holds it isn't followed again.
+        let depth = stack.len();
         for (name, property, required) in self.properties(schema, stack) {
             let field = match path {
                 "" => name.to_string(),
@@ -510,6 +513,7 @@ impl<'a> Writer<'a> {
                 });
             }
         }
+        stack.truncate(depth);
     }
 
     /// Do `then`, with `location`, if there's one, on `stack`.
@@ -528,7 +532,8 @@ impl<'a> Writer<'a> {
     }
 
     /// The fields of `schema`, an object, with those of the members of its
-    /// `allOf` first, each once, and whether it's required.
+    /// `allOf` first, each once, and whether it's required. Where each
+    /// member is stays on `stack`.
     fn properties(
         &mut self,
         schema: Node<'a>,
@@ -544,7 +549,7 @@ impl<'a> Writer<'a> {
 
     /// Add the fields of `schema`, and of the members of its `allOf`, first,
     /// to `fields`, each once, and the names of those it requires to
-    /// `required`.
+    /// `required`, and where each member is to `stack`.
     fn gather(
         &mut self,
         schema: Node<'a>,
@@ -554,9 +559,8 @@ impl<'a> Writer<'a> {
     ) {
         for member in schema.items_at("allOf") {
             if let Some((member, location)) = self.expand(member, stack, true) {
-                self.within(location, stack, |writer, stack| {
-                    writer.gather(member, stack, fields, required);
-                });
+                stack.extend(location);
+                self.gather(member, stack, fields, required);
             }
         }
         for (name, property) in schema.entries_at("properties") {

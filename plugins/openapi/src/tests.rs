@@ -961,6 +961,49 @@ properties:
     assert_eq!(warnings(&added, &root), Vec::<String>::new());
 }
 
+#[test]
+fn a_schema_that_holds_itself_through_all_of_is_followed_once() {
+    // `Folder` holds itself, in an `allOf` with a field of its own, and
+    // `Drive` holds it the same way, so its fields don't start from it.
+    let openapi = "openapi: 3.0.3
+info: {title: Folders, version: '1'}
+components:
+  schemas:
+    Drive:
+      type: object
+      properties:
+        root:
+          allOf:
+            - $ref: '#/components/schemas/Folder'
+            - {type: object, properties: {mounted: {type: boolean}}}
+    Folder:
+      type: object
+      properties:
+        name: {type: string}
+        parent:
+          allOf:
+            - $ref: '#/components/schemas/Folder'
+            - {type: object, properties: {linked: {type: boolean}}}
+";
+    let (page, warnings) = page("loop", "openapi.yaml", openapi);
+    assert_has(
+        &page,
+        &[
+            "### `Drive`",
+            "| `root` | [`Folder`](<#folder>) and `object` | no |  |\n\
+             | `root.name` | `string` | no |  |\n\
+             | `root.parent` | [`Folder`](<#folder>) and `object` | no |  |\n\
+             | `root.parent.linked` | `boolean` | no |  |\n\
+             | `root.mounted` | `boolean` | no |  |\n\n",
+            "### `Folder`",
+            "| `name` | `string` | no |  |\n\
+             | `parent` | [`Folder`](<#folder>) and `object` | no |  |\n\
+             | `parent.linked` | `boolean` | no |  |\n",
+        ],
+    );
+    assert_eq!(warnings, Vec::<String>::new());
+}
+
 const AUTH: &str = r#"openapi: 3.1.0
 info: {title: Auth, version: '1'}
 security:
