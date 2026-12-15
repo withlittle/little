@@ -1111,7 +1111,9 @@ fn read_source(
         }
         kept
     });
-    for entry in entries.filter_map(Result::ok) {
+    for entry in entries {
+        // A folder that can't be read stops the build, as a file that can't does.
+        let entry = entry.with_context(|| format!("reading {}", describe(source_dir)))?;
         let path = entry.path();
         // A link to a file counts as the file, as it always has for pages.
         if path.is_file() {
@@ -3918,6 +3920,33 @@ mod tests {
         let expected = "little can't build a site without a theme (`theme.enabled: false`) yet";
         assert_eq!(message, expected);
         assert!(!site.join("dist").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cant_be_read_stops_the_build() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (_tmp, site) = scratch(&[
+            ("little.yml", IN_THEME),
+            ("docs/README.md", "# Home\n"),
+            ("docs/guide/install.md", "# Install\n"),
+            ("theme/_templates/default.html", "{{ page.title }}"),
+        ]);
+        let guide = site.join("docs/guide");
+        let chmod = |mode| fs::set_permissions(&guide, fs::Permissions::from_mode(mode)).unwrap();
+        chmod(0o000);
+        // Root reads it all the same, so has nothing to check.
+        let built = fs::read_dir(&guide).is_err().then(|| build(&site));
+        // So the scratch folder can be deleted.
+        chmod(0o755);
+
+        if let Some(built) = built {
+            let message = format!("{:#}", built.unwrap_err());
+            let expected = format!("reading {}: ", site.join("docs").display());
+            assert!(message.starts_with(&expected), "{message}");
+            assert!(message.contains(&guide.display().to_string()), "{message}");
+        }
     }
 
     #[test]
