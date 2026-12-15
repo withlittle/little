@@ -961,6 +961,90 @@ properties:
     assert_eq!(warnings(&added, &root), Vec::<String>::new());
 }
 
+#[test]
+fn a_schema_that_holds_itself_through_all_of_is_followed_once() {
+    // `Folder` holds itself, in an `allOf` with a field of its own, and
+    // `Drive` holds it the same way, so its fields don't start from it.
+    let openapi = "openapi: 3.0.3
+info: {title: Folders, version: '1'}
+components:
+  schemas:
+    Drive:
+      type: object
+      properties:
+        root:
+          allOf:
+            - $ref: '#/components/schemas/Folder'
+            - {type: object, properties: {mounted: {type: boolean}}}
+    Folder:
+      type: object
+      properties:
+        name: {type: string}
+        parent:
+          allOf:
+            - $ref: '#/components/schemas/Folder'
+            - {type: object, properties: {linked: {type: boolean}}}
+";
+    let (page, warnings) = page("loop", "openapi.yaml", openapi);
+    assert_has(
+        &page,
+        &[
+            "### `Drive`",
+            "| `root` | [`Folder`](<#folder>) and `object` | no |  |\n\
+             | `root.name` | `string` | no |  |\n\
+             | `root.parent` | [`Folder`](<#folder>) and `object` | no |  |\n\
+             | `root.parent.linked` | `boolean` | no |  |\n\
+             | `root.mounted` | `boolean` | no |  |\n\n",
+            "### `Folder`",
+            "| `name` | `string` | no |  |\n\
+             | `parent` | [`Folder`](<#folder>) and `object` | no |  |\n\
+             | `parent.linked` | `boolean` | no |  |\n",
+        ],
+    );
+    assert_eq!(warnings, Vec::<String>::new());
+}
+
+#[test]
+fn an_all_of_of_only_a_named_schema_is_shown_as_that_schema() {
+    // As a 3.0 document writes a `$ref` with a description, which it can't
+    // have beside it: its fields are under its own heading alone.
+    let openapi = "openapi: 3.0.3
+info: {title: Orders, version: '1'}
+components:
+  schemas:
+    Order:
+      type: object
+      properties:
+        customer:
+          description: Who placed it.
+          allOf: [{$ref: '#/components/schemas/Customer'}]
+        buyers:
+          type: array
+          items:
+            allOf: [{$ref: '#/components/schemas/Customer'}]
+    Customer:
+      type: object
+      properties:
+        name: {type: string}
+        referrer:
+          description: Who referred them.
+          allOf: [{$ref: '#/components/schemas/Customer'}]
+";
+    let (page, warnings) = page("wrapped", "openapi.yaml", openapi);
+    assert_has(
+        &page,
+        &[
+            "### `Order`",
+            "| `customer` | [`Customer`](<#customer>) | no | Who placed it. |\n\
+             | `buyers` | array of [`Customer`](<#customer>) | no |  |\n\n",
+            "### `Customer`",
+            "| `name` | `string` | no |  |\n\
+             | `referrer` | [`Customer`](<#customer>) | no | Who referred them. |\n",
+        ],
+    );
+    assert_eq!(warnings, Vec::<String>::new());
+}
+
 const AUTH: &str = r#"openapi: 3.1.0
 info: {title: Auth, version: '1'}
 security:

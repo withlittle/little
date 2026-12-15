@@ -139,9 +139,10 @@ A schema is shown as its type, in a few words:
 A map is an object with `additionalProperties`, but no fields.
 
 A schema in `components.schemas` is shown by its name, linked to its
-heading under Schemas. Any other object's fields are listed in a table,
-with those of the objects in it, like `owner.name`, and of an array's
-items, like `items[].sku`.
+heading under Schemas, and so is an `allOf` of that schema alone, which is
+how an OpenAPI 3.0 document gives a `$ref` a description. Any other
+object's fields are listed in a table, with those of the objects in it,
+like `owner.name`, and of an array's items, like `items[].sku`.
 
 After each field's description are notes on it:
 

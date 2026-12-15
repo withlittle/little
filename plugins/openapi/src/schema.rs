@@ -435,10 +435,24 @@ impl<'a> Writer<'a> {
         sentences(&facts)
     }
 
-    /// The schema `schema` is, if it's written where it's used: if it's not
-    /// a `$ref`, or it's one to a schema with no name, or any, if it's a
-    /// `member` of an `allOf`, but not one in `stack`; with where it is, if
-    /// a `$ref` led there.
+    /// Is `schema` only an `allOf` of one schema with a name, with no
+    /// fields of its own? OpenAPI 3.0 writes a `$ref` that way, to say
+    /// something beside it, like its description.
+    fn wraps(&mut self, schema: Node<'a>) -> bool {
+        let mut members = schema.items_at("allOf");
+        let (Some(member), None) = (members.next(), members.next()) else {
+            return false;
+        };
+        schema.get("properties").is_none()
+            && member.reference().is_some()
+            && (self.follow(member)).is_some_and(|followed| self.named(&followed.chain).is_some())
+    }
+
+    /// The schema `schema` is, if it's written where it's used: if it's
+    /// neither a `$ref` nor only an `allOf` of a schema with a name, or
+    /// it's a `$ref` to a schema with no name, or any, if it's a `member`
+    /// of an `allOf`, but not one in `stack`; with where it is, if a `$ref`
+    /// led there.
     pub fn expand(
         &mut self,
         schema: Node<'a>,
@@ -446,7 +460,7 @@ impl<'a> Writer<'a> {
         member: bool,
     ) -> Option<(Node<'a>, Option<Location>)> {
         if schema.reference().is_none() {
-            return Some((schema, None));
+            return (member || !self.wraps(schema)).then_some((schema, None));
         }
         let followed = self.follow(schema)?;
         if !member && self.named(&followed.chain).is_some() {
@@ -496,6 +510,9 @@ impl<'a> Writer<'a> {
             }
             return;
         }
+        // The members of its `allOf` stay on the stack while its fields are
+        // followed, so a field of one that holds it isn't followed again.
+        let depth = stack.len();
         for (name, property, required) in self.properties(schema, stack) {
             let field = match path {
                 "" => name.to_string(),
@@ -510,6 +527,7 @@ impl<'a> Writer<'a> {
                 });
             }
         }
+        stack.truncate(depth);
     }
 
     /// Do `then`, with `location`, if there's one, on `stack`.
@@ -528,7 +546,8 @@ impl<'a> Writer<'a> {
     }
 
     /// The fields of `schema`, an object, with those of the members of its
-    /// `allOf` first, each once, and whether it's required.
+    /// `allOf` first, each once, and whether it's required. Where each
+    /// member is stays on `stack`.
     fn properties(
         &mut self,
         schema: Node<'a>,
@@ -544,7 +563,7 @@ impl<'a> Writer<'a> {
 
     /// Add the fields of `schema`, and of the members of its `allOf`, first,
     /// to `fields`, each once, and the names of those it requires to
-    /// `required`.
+    /// `required`, and where each member is to `stack`.
     fn gather(
         &mut self,
         schema: Node<'a>,
@@ -554,9 +573,8 @@ impl<'a> Writer<'a> {
     ) {
         for member in schema.items_at("allOf") {
             if let Some((member, location)) = self.expand(member, stack, true) {
-                self.within(location, stack, |writer, stack| {
-                    writer.gather(member, stack, fields, required);
-                });
+                stack.extend(location);
+                self.gather(member, stack, fields, required);
             }
         }
         for (name, property) in schema.entries_at("properties") {
