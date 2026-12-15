@@ -10,7 +10,7 @@ mod rust;
 
 use std::collections::HashMap;
 
-use little_api_reference::pages::{Added, join, link, relative};
+use little_api_reference::pages::{Added, join, link, module_page, relative};
 use little_api_reference::{markdown, model, settings};
 
 use crate::markdown::{Language, Listed};
@@ -110,13 +110,14 @@ fn document(settings: &Settings) -> Added {
 }
 
 /// The path of the page of `module`, in the folder `url`: the crate's, and
-/// that of a module that declares others, is its folder's `README.md`.
+/// that of a module that declares others, is its folder's `README.md`, and
+/// so is that of one named `index` or `readme`, in a folder of its name.
 fn page_path(url: &str, module: &Module) -> String {
     let path = module.path.join("/");
     match (path.as_str(), module.children.is_empty()) {
         ("", _) => join(url, "README.md"),
         (path, false) => join(url, &format!("{path}/README.md")),
-        (path, true) => join(url, &format!("{path}.md")),
+        (path, true) => join(url, &module_page(path)),
     }
 }
 
@@ -367,13 +368,14 @@ mod tests {
             &[
                 (
                     "src/lib.rs",
-                    "//! The crate.\n\nmod flat;\npub mod nested;\nmod inline {\n    //! Inline.\n\n    \
+                    "//! The crate.\n\nmod flat;\nmod index;\npub mod nested;\nmod inline {\n    //! Inline.\n\n    \
                      mod deeper;\n}\n#[path = \"elsewhere/named.rs\"]\nmod renamed;\nmod missing;\n\
                      mod broken;\n#[cfg(test)]\nmod tests;\n#[doc(hidden)]\npub mod hidden;\n\
                      #[cfg(unix)]\n#[path = \"unix.rs\"]\nmod platform;\n#[cfg(windows)]\n\
                      #[path = \"windows.rs\"]\nmod platform;\n",
                 ),
                 ("src/flat.rs", "//! Flat.\n"),
+                ("src/index.rs", "//! An index.\n"),
                 ("src/nested/mod.rs", "//! Nested.\n\nmod child;\n"),
                 ("src/nested/child.rs", ""),
                 ("src/inline/deeper.rs", "//! Deeper.\n"),
@@ -392,6 +394,7 @@ mod tests {
             [
                 "api/README.md",
                 "api/flat.md",
+                "api/index/README.md",
                 "api/inline/README.md",
                 "api/inline/deeper.md",
                 "api/nested/README.md",
@@ -419,7 +422,9 @@ mod tests {
             krate.starts_with("# demo\n\n`crate`\n\nThe crate.\n\n"),
             "{krate}"
         );
+        // `index.md` would be the crate's own page, so the module has a folder.
         let modules = "| [`flat`](flat.md) | Flat. |\n\
+                       | [`index`](index/README.md) | An index. |\n\
                        | [`inline`](inline/README.md) | Inline. |\n\
                        | [`nested`](nested/README.md) | Nested. |\n\
                        | [`platform`](platform.md) | Unix. |\n\

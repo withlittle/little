@@ -9,7 +9,7 @@ mod python;
 
 use std::path::Path;
 
-use little_api_reference::pages::{Added, join, names};
+use little_api_reference::pages::{Added, join, module_page, names};
 use little_api_reference::{markdown, model, settings};
 
 use crate::markdown::{Language, Listed};
@@ -118,7 +118,7 @@ impl Entry {
     fn page(&self) -> String {
         match self {
             Entry::Package(name) => format!("{name}/README.md"),
-            Entry::Module(name) => format!("{name}.md"),
+            Entry::Module(name) => module_page(name),
         }
     }
 }
@@ -356,6 +356,7 @@ mod tests {
                     "pkg/solving.py",
                     "\"\"\"Solve things.\"\"\"\n\ndef solve():\n    \"\"\"Solve.\"\"\"\n",
                 ),
+                ("pkg/index.py", "\"\"\"An index.\"\"\"\n"),
                 ("pkg/_private.py", "\"\"\"Private.\"\"\"\n"),
                 ("pkg/.hidden.py", "\"\"\"Hidden.\"\"\"\n"),
                 ("pkg/broken.py", "def broken(:\n    pass\n"),
@@ -371,6 +372,7 @@ mod tests {
             paths(&added),
             [
                 "reference/pkg/README.md",
+                "reference/pkg/index/README.md",
                 "reference/pkg/solving.md",
                 "reference/pkg/sub/README.md",
                 "reference/pkg/sub/deep.md",
@@ -384,7 +386,9 @@ mod tests {
 
         let package = markdown(&added, "reference/pkg/README.md");
         assert!(package.starts_with("# pkg\n\n`package`\n\nThe package.\n\nMore of it.\n\n"));
-        let modules = "| [`solving`](solving.md) | Solve things. |\n\
+        // `index.md` would be the package's own page, so the module has a folder.
+        let modules = "| [`index`](index/README.md) | An index. |\n\
+                       | [`solving`](solving.md) | Solve things. |\n\
                        | [`sub`](sub/README.md) |  |\n";
         assert!(package.contains(modules), "{package}");
         let solving = markdown(&added, "reference/pkg/solving.md");
