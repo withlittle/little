@@ -81,6 +81,16 @@ impl<'a> SourceOrderVisitor<'a> for Dotted<'a> {
     }
 }
 
+/// A field of a dataclass, as a parameter of its `__init__`: as it's
+/// written, like `x: int = 0`, and as it is.
+struct Field {
+    written: String,
+    parameter: Parameter,
+    /// Whether `__init__` takes it, and by keyword only.
+    init: bool,
+    keyword_only: bool,
+}
+
 /// Reads what a module's code defines.
 struct Reader<'a> {
     source: &'a str,
@@ -93,7 +103,7 @@ impl Reader<'_> {
         let mut members: Vec<Object> = Vec::new();
         for (stmt, next) in statements(body) {
             let object = match stmt {
-                Stmt::ClassDef(class) => self.class(class),
+                Stmt::ClassDef(class) => self.class(class, body),
                 Stmt::FunctionDef(function) => self.function(function, in_class),
                 Stmt::Assign(assign) => match assign.targets.as_slice() {
                     [Expr::Name(name)] => {
@@ -126,12 +136,10 @@ impl Reader<'_> {
         members
     }
 
-    /// The class `class` defines.
-    fn class(&self, class: &ast::StmtClassDef) -> Object {
+    /// The class `class` defines, among the statements of `scope`.
+    fn class(&self, class: &ast::StmtClassDef, scope: &[Stmt]) -> Object {
         let mut object = Object::new(class.name.as_str(), Kind::Class);
-        let dataclass = (class.decorator_list.iter())
-            .map(|decorator| &decorator.expression)
-            .find(|decorator| last_name(decorator) == Some("dataclass"));
+        let dataclass = dataclass(class);
         if dataclass.is_some() {
             object.labels.push("dataclass".to_string());
         }
@@ -148,8 +156,8 @@ impl Reader<'_> {
                 object.source = text::source(self.source, init.range().to_std_range());
                 Some(self.parameters(&init.parameters, true))
             }
-            (None, Some(dataclass)) if !matches!(dataclass, Expr::Call(call) if sets_false(call, "init")) => {
-                Some(self.fields(&class.body))
+            (None, Some(dataclass)) if !matches!(dataclass, Expr::Call(call) if flag(call, "init") == Some(false)) => {
+                Some(self.fields(class, scope))
             }
             _ => None,
         };
@@ -292,11 +300,50 @@ impl Reader<'_> {
     }
 
     /// The parameters of a dataclass's `__init__`, as Python makes them from
-    /// the fields `body` defines, as they're written and as they are.
-    fn fields(&self, body: &[Stmt]) -> (Vec<String>, Vec<Parameter>) {
-        let mut written = Vec::new();
-        let mut listed = Vec::new();
-        for stmt in body {
+    /// the fields of `class`, and of the dataclasses in `scope` it's based
+    /// on, with those given by keyword only last: as they're written and as
+    /// they are.
+    fn fields(&self, class: &ast::StmtClassDef, scope: &[Stmt]) -> (Vec<String>, Vec<Parameter>) {
+        let mut fields = Vec::new();
+        self.gather(class, scope, &mut fields);
+        fields.retain(|field| field.init);
+        fields.sort_by_key(|field| field.keyword_only);
+        let star = fields.iter().position(|field| field.keyword_only);
+        let (mut written, listed): (Vec<String>, Vec<Parameter>) = (fields.into_iter())
+            .map(|field| (field.written, field.parameter))
+            .unzip();
+        if let Some(star) = star {
+            written.insert(star, "*".to_string());
+        }
+        (written, listed)
+    }
+
+    /// Add the fields of `class`, if it's a dataclass, to `fields`, after
+    /// those of the dataclasses it's based on that `scope` defines before
+    /// it. One defined again takes the first's place, as Python has it.
+    fn gather(&self, class: &ast::StmtClassDef, scope: &[Stmt], fields: &mut Vec<Field>) {
+        let Some(dataclass) = dataclass(class) else {
+            return;
+        };
+        // The last base first, as Python reads them.
+        for base in class.bases().iter().rev() {
+            let Expr::Name(name) = base else {
+                continue;
+            };
+            let defined = (statements(scope).into_iter())
+                .filter_map(|(stmt, _)| match stmt {
+                    Stmt::ClassDef(found) => Some(found),
+                    _ => None,
+                })
+                .filter(|found| found.name.as_str() == name.id.as_str())
+                .rfind(|found| found.range().end() <= class.range().start());
+            if let Some(base) = defined {
+                self.gather(base, scope, fields);
+            }
+        }
+        let mut keyword_only =
+            matches!(dataclass, Expr::Call(call) if flag(call, "kw_only") == Some(true));
+        for stmt in &class.body {
             let Stmt::AnnAssign(assign) = stmt else {
                 continue;
             };
@@ -310,16 +357,16 @@ impl Reader<'_> {
             match kind {
                 Some("ClassVar") => continue,
                 Some("KW_ONLY") => {
-                    written.push("*".to_string());
+                    keyword_only = true;
                     continue;
                 }
                 _ => {}
             }
+            let (mut init, mut by_keyword) = (true, keyword_only);
             let default = match assign.value.as_deref() {
                 Some(Expr::Call(call)) if last_name(&call.func) == Some("field") => {
-                    if sets_false(call, "init") {
-                        continue;
-                    }
+                    init = flag(call, "init") != Some(false);
+                    by_keyword = flag(call, "kw_only").unwrap_or(keyword_only);
                     match (keyword(call, "default"), keyword(call, "default_factory")) {
                         (Some(default), _) => Some(self.code(default)),
                         (None, Some(factory)) => Some(self.made_by(factory)),
@@ -330,17 +377,24 @@ impl Reader<'_> {
             };
             let name = name.id.as_str().to_string();
             let annotation = annotation(&assign.annotation);
-            written.push(match &default {
-                Some(default) => format!("{name}: {annotation} = {default}"),
-                None => format!("{name}: {annotation}"),
-            });
-            listed.push(Parameter {
-                name,
-                annotation: Some(annotation),
-                default,
-            });
+            let field = Field {
+                written: match &default {
+                    Some(default) => format!("{name}: {annotation} = {default}"),
+                    None => format!("{name}: {annotation}"),
+                },
+                parameter: Parameter {
+                    name,
+                    annotation: Some(annotation),
+                    default,
+                },
+                init,
+                keyword_only: by_keyword,
+            };
+            match (fields.iter_mut()).find(|found| found.parameter.name == field.parameter.name) {
+                Some(found) => *found = field,
+                None => fields.push(field),
+            }
         }
-        (written, listed)
     }
 
     /// The value `factory` makes, as code, as a dataclass's field's default.
@@ -475,7 +529,8 @@ fn code(expr: &Expr) -> String {
 }
 
 /// Turns each name in a type into the name on its own, and the code in a
-/// string into code, but in `Literal[...]`.
+/// string into code, but in `Literal[...]`, or after the type in
+/// `Annotated[...]`.
 struct Shorten;
 
 impl Transformer for Shorten {
@@ -497,6 +552,16 @@ impl Transformer for Shorten {
             }
             Expr::Subscript(subscript) if last_name(&subscript.value) == Some("Literal") => {
                 self.visit_expr(&mut subscript.value);
+            }
+            // Only the first of its arguments is a type: a string after it
+            // is a string.
+            Expr::Subscript(subscript) if last_name(&subscript.value) == Some("Annotated") => {
+                self.visit_expr(&mut subscript.value);
+                if let Expr::Tuple(arguments) = &mut *subscript.slice
+                    && let Some(ty) = arguments.elts.first_mut()
+                {
+                    self.visit_expr(ty);
+                }
             }
             _ => walk_expr(self, expr),
         }
@@ -521,9 +586,20 @@ fn keyword<'a>(call: &'a ast::ExprCall, name: &str) -> Option<&'a Expr> {
         .map(|keyword| &keyword.value)
 }
 
-/// Whether `call` sets `name` to `False`, like `field(init=False)`.
-fn sets_false(call: &ast::ExprCall, name: &str) -> bool {
-    matches!(keyword(call, name), Some(Expr::BooleanLiteral(literal)) if !literal.value)
+/// What `call` sets `name` to, if it's `True` or `False`, like
+/// `field(init=False)`.
+fn flag(call: &ast::ExprCall, name: &str) -> Option<bool> {
+    match keyword(call, name) {
+        Some(Expr::BooleanLiteral(literal)) => Some(literal.value),
+        _ => None,
+    }
+}
+
+/// The decorator that makes `class` a dataclass, if it's one.
+fn dataclass(class: &ast::StmtClassDef) -> Option<&Expr> {
+    (class.decorator_list.iter())
+        .map(|decorator| &decorator.expression)
+        .find(|decorator| last_name(decorator) == Some("dataclass"))
 }
 
 /// The names a module lists in `__all__`, with those it adds to it, as
@@ -728,6 +804,16 @@ def hidden():
     }
 
     #[test]
+    fn only_the_type_in_annotated_is_read_as_a_type() {
+        let source = r#"typing.Annotated["np.ndarray", "metres", Field(alias="m")]"#;
+        let expr = parse_expression(source).unwrap().into_expr();
+        assert_eq!(
+            annotation(&expr),
+            r#"Annotated[ndarray, "metres", Field(alias="m")]"#
+        );
+    }
+
+    #[test]
     fn a_docstrings_type_is_as_its_written() {
         let source = r#"
 def solve(start, order, shape, matrix):
@@ -787,6 +873,61 @@ def solve(start, order, shape, matrix):
                 description: "The matrix.".into()
             }
         );
+    }
+
+    #[test]
+    fn a_dataclass_is_called_with_its_bases_fields_too() {
+        // Each signature is the one Python makes, with its own quotes.
+        let source = r#"
+@dataclass
+class Base:
+    """A base."""
+    id: int
+    name: str = "base"
+
+@dataclass(kw_only=True)
+class Child(Base):
+    """A child."""
+    name: str = "child"
+    extra: float = field(default=0.0, kw_only=False)
+    flag: bool = False
+    hidden: int = field(default=0, init=False)
+
+@dataclass
+class Grand(Child):
+    """A grandchild."""
+    last: int = 1
+    _: KW_ONLY
+    late: int = 2
+
+class Plain:
+    other: int = 0
+
+@dataclass
+class Mixed(Plain, Imported, Base):
+    """Based on a class that isn't a dataclass, and one from elsewhere."""
+    more: int = 3
+"#;
+        let module = super::module("families", Kind::Module, source).unwrap();
+        let signature = |name: &str| member(&module, name).signature.clone().unwrap();
+        assert_eq!(
+            signature("Child"),
+            "Child(\n    id: int,\n    extra: float = 0.0,\n    *,\n    name: str = \"child\",\n    \
+             flag: bool = False,\n)"
+        );
+        assert_eq!(
+            signature("Grand"),
+            "Grand(\n    id: int,\n    extra: float = 0.0,\n    last: int = 1,\n    *,\n    \
+             name: str = \"child\",\n    flag: bool = False,\n    late: int = 2,\n)"
+        );
+        assert_eq!(
+            signature("Mixed"),
+            "Mixed(id: int, name: str = \"base\", more: int = 3)"
+        );
+        let names: Vec<_> = (member(&module, "Child").parameters.iter())
+            .map(|parameter| parameter.name.as_str())
+            .collect();
+        assert_eq!(names, ["id", "extra", "name", "flag"]);
     }
 
     #[test]
