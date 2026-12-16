@@ -870,6 +870,20 @@ fn reads_simple_tables() {
 }
 
 #[test]
+fn counts_a_tables_columns_as_docutils_does() {
+    // A wide character takes two columns, an accent none, and a variation
+    // selector one, though it has no width.
+    let source = "+----+------+---+\n| a  | b    | c |\n+====+======+===+\n\
+                  | \u{2714}\u{fe0f} | \u{65e5}\u{672c} | e\u{301} |\n+----+------+---+\n";
+    let (text, warnings) = markdown_with(source, DEFAULTS);
+    assert_eq!(
+        text,
+        "| a | b | c |\n| --- | --- | --- |\n| \u{2714}\u{fe0f} | \u{65e5}\u{672c} | e\u{301} |\n"
+    );
+    assert_eq!(warnings, [] as [&str; 0]);
+}
+
+#[test]
 fn reads_csv_and_list_tables() {
     let source = ".. csv-table:: *Fruit*\n   :header: \"Name\", \"Price\"\n   :widths: 10, 5\n\n   \
                   \"Apple, red\", 1.50\n   Pear, \"0.75\"\n\n\

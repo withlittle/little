@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 little-markup = { path = "../markup" }
+unicode-normalization = "0.1"
 unicode-width = { version = "0.2", default-features = false }
 wit-bindgen = "0.63"
 
