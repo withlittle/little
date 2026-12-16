@@ -91,8 +91,7 @@ impl Reader<'_> {
     /// that is, in a class if `in_class`.
     fn members(&self, body: &[Stmt], in_class: bool) -> Vec<Object> {
         let mut members: Vec<Object> = Vec::new();
-        for (i, stmt) in body.iter().enumerate() {
-            let next = body.get(i + 1);
+        for (stmt, next) in statements(body) {
             let object = match stmt {
                 Stmt::ClassDef(class) => self.class(class),
                 Stmt::FunctionDef(function) => self.function(function, in_class),
@@ -361,6 +360,41 @@ impl Reader<'_> {
             _ => code(expr),
         }
     }
+}
+
+/// The statements in `body`, each with the one after it, and, in place of
+/// an `if` or a `try`, those in its branches. Those in an `else` or an
+/// `except` are last, so that what both branches define is as the first
+/// defines it.
+fn statements(body: &[Stmt]) -> Vec<(&Stmt, Option<&Stmt>)> {
+    let mut found = Vec::new();
+    let mut otherwise: Vec<&[Stmt]> = Vec::new();
+    for (i, stmt) in body.iter().enumerate() {
+        match stmt {
+            Stmt::If(branches) => {
+                found.extend(statements(&branches.body));
+                otherwise.extend(
+                    branches
+                        .elif_else_clauses
+                        .iter()
+                        .map(|clause| &clause.body[..]),
+                );
+            }
+            Stmt::Try(attempt) => {
+                for body in [&attempt.body, &attempt.orelse, &attempt.finalbody] {
+                    found.extend(statements(body));
+                }
+                for ast::ExceptHandler::ExceptHandler(handler) in &attempt.handlers {
+                    otherwise.push(&handler.body);
+                }
+            }
+            _ => found.push((stmt, body.get(i + 1))),
+        }
+    }
+    for body in otherwise {
+        found.extend(statements(body));
+    }
+    found
 }
 
 /// The sections of the docstring `body` starts with, if it does.
@@ -828,6 +862,45 @@ def solve(start, order, shape, matrix):
         let source = "__all__ = [name for name in dir()]\n\ndef f():\n    \"\"\"F.\"\"\"\n";
         let module = super::module("m", Kind::Module, source).unwrap();
         assert_eq!(names(&module), ["f"]);
+    }
+
+    #[test]
+    fn what_an_if_or_a_try_defines_is_documented() {
+        let source = r#"
+try:
+    import numpy
+
+    def fast(x):
+        """Fast."""
+except ImportError:
+    def fast(x, slowly):
+        """Fast, without NumPy."""
+
+    def spare(x, slowly):
+        """A spare, without NumPy."""
+
+
+class Shape:
+    """A shape."""
+
+    if sys.version_info >= (3, 11):
+        def area(self):
+            """Its area."""
+    else:
+        def area(self, slowly):
+            """Its area, slowly."""
+
+
+def spare(x):
+    """A spare."""
+"#;
+        let module = super::module("m", Kind::Module, source).unwrap();
+        assert_eq!(names(&module), ["fast", "Shape", "spare"]);
+        let signature = |object: &Object, name| member(object, name).signature.clone();
+        assert_eq!(signature(&module, "fast").as_deref(), Some("fast(x)"));
+        assert_eq!(signature(&module, "spare").as_deref(), Some("spare(x)"));
+        let shape = member(&module, "Shape");
+        assert_eq!(signature(shape, "area").as_deref(), Some("area()"));
     }
 
     #[test]
