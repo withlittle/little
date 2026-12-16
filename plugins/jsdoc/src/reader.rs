@@ -582,7 +582,9 @@ impl<'a> Builder<'a> {
     }
 
     /// Declare `declaration` as `name`, after the overloads of the function
-    /// declared as `name` before it, if it has no body.
+    /// declared as `name` before it, if it has no body. What else is
+    /// declared as `name` before it stays, if it's shown: a name declared
+    /// more than once, like a value and a type, is the first with docs.
     fn insert(&mut self, name: &'a str, mut declaration: Declaration<'a>) {
         match self.declared.get(name) {
             Some(previous) => {
@@ -596,6 +598,8 @@ impl<'a> Builder<'a> {
                     declaration.id = previous.id;
                     declaration.overloads = previous.overloads.clone();
                     declaration.overloads.push(overload);
+                } else if self.reader.object(name, previous).is_some() {
+                    return;
                 }
             }
             None => self.order.push(name),

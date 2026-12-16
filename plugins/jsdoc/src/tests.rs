@@ -793,3 +793,29 @@ fn a_declaration_file_documents_what_it_declares() {
         ],
     );
 }
+
+#[test]
+fn a_name_declared_more_than_once_is_the_first_with_docs() {
+    let (added, _) = built(
+        "declared-twice",
+        &[(
+            "index.ts",
+            "/** The statuses of a job. */\nexport const Status = { Done: 'done' } as const;\n\
+             export type Status = (typeof Status)[keyof typeof Status];\n\
+             export const Late = 1;\n/** A type, after its value. */\nexport type Late = number;\n\
+             /** A point. */\nexport interface Point {\n  x: number;\n}\n\
+             /** Makes points. */\nexport const Point = { x: 0 };\n",
+        )],
+    );
+    assert_eq!(added.warnings, Vec::<String>::new());
+    let page = markdown(&added, "api/README.md");
+    assert_has(
+        page,
+        &[
+            "## `Point`\n\n`interface`\n\n```ts\ninterface Point {\n  x: number;\n}\n```\n\nA point.\n",
+            "## `Status`\n\n`variable`\n\n```ts\nconst Status\n```\n\nThe statuses of a job.\n",
+            "## `Late`\n\n`type alias`\n\n```ts\ntype Late = number\n```\n\nA type, after its value.\n",
+        ],
+    );
+    assert_eq!(page.matches("\n## ").count(), 3, "{page}");
+}
