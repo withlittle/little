@@ -1,6 +1,7 @@
 //! The lines of a file, and the blocks of indented lines in them, as
 //! docutils' state machine reads them.
 
+use unicode_normalization::char::canonical_combining_class;
 use unicode_width::UnicodeWidthChar;
 
 /// A line of the file, with its tabs expanded and its trailing whitespace
@@ -71,14 +72,11 @@ pub(crate) fn width(text: &str) -> usize {
     text.chars().map(char_width).sum()
 }
 
-/// The columns `c` takes, as docutils counts them: two if it's wide, none
-/// if it's combining.
+/// The columns `c` takes, as docutils counts them: two if it's wide, and
+/// one fewer if it has a combining class, as an accent does. A character
+/// with no width and no class, like a zero-width joiner, takes one.
 pub(crate) fn char_width(c: char) -> usize {
-    match c.width() {
-        Some(2) => 2,
-        Some(0) if !c.is_control() => 0,
-        _ => 1,
-    }
+    1 + usize::from(c.width() == Some(2)) - usize::from(canonical_combining_class(c) != 0)
 }
 
 /// A block of indented lines, as docutils' `get_indented` finds it.
