@@ -145,7 +145,9 @@ TypeScript's `export = config` is read as `module.exports = config` is. A
 script, with no `import`, `export`, or `module.exports`, documents each of
 its declarations with a doc comment. A `.d.ts` file documents what it
 `declare`s. A function's overloads, in TypeScript, are one item, with each
-overload's signature, and the docs of the first with a doc comment.
+overload's signature, and the docs of the first with a doc comment. Any
+other name that's declared more than once, like a `const` and a `type`, is
+one item too: the first declaration with docs.
 
 ## Doc comments
 
