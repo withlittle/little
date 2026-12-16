@@ -2004,6 +2004,14 @@ fn page_from(
         .unwrap_or_else(|| fallback_title(&rel));
 
     let url = derive_url(&rel);
+    // In a URL, a `#` or a `?` ends the path, and `%25` is a `%`, so a link
+    // to the page, like the nav's, would lead somewhere else.
+    if url.contains(['#', '?']) || percent_decode_str(&url).decode_utf8_lossy() != url {
+        bail!(
+            "{origin} would be the page at {url}, which a browser reads as another address: \
+             rename it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+        );
+    }
     let out_path = out_path_for_url(destination, &url);
     let page_type = page_type(&rel);
 
@@ -3175,6 +3183,43 @@ mod tests {
         // caught, for now.
         assert!(check("guide.md", "guide/install.md").is_ok());
         assert!(check("API.md", "api.md").is_ok());
+    }
+
+    #[test]
+    fn a_page_whose_name_a_url_cant_hold_stops_the_build() {
+        let site_with = |file: &str| {
+            scratch(&[
+                ("little.yml", IN_THEME),
+                ("theme/_templates/default.html", "{{ page.title }}"),
+                (&format!("docs/{file}"), "# Page\n"),
+            ])
+        };
+        // Windows has no file with a `?` in its name.
+        let question = (!cfg!(windows)).then_some(("what?.md", "/what?"));
+        let named = [
+            ("c#.md", "/c#"),
+            ("50%25.md", "/50%25"),
+            ("f#/intro.md", "/f#/intro"),
+        ];
+        for (file, url) in named.into_iter().chain(question) {
+            let (_tmp, site) = site_with(file);
+            let message = format!("{:#}", build(&site).unwrap_err());
+            let why = format!(
+                " would be the page at {url}, which a browser reads as another address: rename \
+                 it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+            );
+            assert!(message.ends_with(&why), "{message}");
+            assert!(
+                message.contains(file.rsplit('/').next().unwrap()),
+                "{message}"
+            );
+        }
+
+        // A `%` that isn't a code is itself, and a space is a space.
+        for file in ["100%.md", "a b.md"] {
+            let (_tmp, site) = site_with(file);
+            build(&site).unwrap();
+        }
     }
 
     #[test]
