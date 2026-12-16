@@ -32,18 +32,21 @@ jobs:
       PLUGINS: pydoc rustdoc jsdoc godoc openapi jupyter asciidoc orgmode restructuredtext sitemap llmstxt attributes
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Install stable Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          # Named here, not by the action's stable branch, whose commits
+          # aren't kept, so actions.lock couldn't hold one.
+          toolchain: stable
           components: rustfmt, clippy
           # For the plugins: tests/plugin, which the tests build, and those
           # in PLUGINS.
           targets: wasm32-wasip2
 
       - name: Cache cargo build artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2.9.3
 
       - name: Check formatting
         run: |
@@ -79,7 +82,7 @@ jobs:
           done
 
       - name: Install cargo-about
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@v2.91.2
         with:
           tool: cargo-about@0.9.2
 
@@ -124,16 +127,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Install stable Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: stable
           # For tests/plugin, which the tests build.
           targets: wasm32-wasip2
 
       - name: Cache cargo build artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2.9.3
 
       - name: Test
         run: cargo test
@@ -146,10 +150,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           # committed reads each of the pull request's commits.
           fetch-depth: 0
 
       - name: Check commit messages (Conventional Commits)
         uses: crate-ci/committed@v1.1.11
+
+  # GitHub runs each action at the commit .github/workflows/actions.lock
+  # holds for it. A pull request doesn't run the jobs that release, so one
+  # that changes an action there, and not the lockfile, would fail only at a
+  # release: this fails it here.
+  lockfile:
+    name: actions' lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1

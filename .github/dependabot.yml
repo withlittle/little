@@ -13,3 +13,16 @@ updates:
     # dependabot writes "build: bump …", where it would guess "build(deps): Bump …".
     commit-message:
       prefix: "build"
+
+  # The actions the workflows use, with .github/workflows/actions.lock, which
+  # holds the commit of each.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+    groups:
+      # A week's releases, in one pull request.
+      actions:
+        patterns: ["*"]
