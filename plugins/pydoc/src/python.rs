@@ -526,48 +526,67 @@ fn sets_false(call: &ast::ExprCall, name: &str) -> bool {
     matches!(keyword(call, name), Some(Expr::BooleanLiteral(literal)) if !literal.value)
 }
 
-/// The names a module lists in `__all__`, if it lists them in a way the
-/// plugin can read.
+/// The names a module lists in `__all__`, with those it adds to it, as
+/// with `+=` or `append`, if it lists them in a way the plugin can read.
 fn dunder_all(body: &[Stmt]) -> Option<Vec<String>> {
     let mut all: Option<Vec<String>> = None;
-    for stmt in body {
-        let (target, value, extend) = match stmt {
+    for (stmt, _) in statements(body) {
+        // The list `stmt` sets or adds to, what with, and whether it adds.
+        let (target, elements, added) = match stmt {
             Stmt::Assign(assign) => match assign.targets.as_slice() {
-                [target] => (target, assign.value.as_ref(), false),
+                [target] => (target, elements(&assign.value), false),
                 _ => continue,
             },
             Stmt::AnnAssign(ast::StmtAnnAssign {
                 target,
                 value: Some(value),
                 ..
-            }) => (target.as_ref(), value.as_ref(), false),
+            }) => (target.as_ref(), elements(value), false),
             Stmt::AugAssign(assign) if assign.op == ast::Operator::Add => {
-                (assign.target.as_ref(), assign.value.as_ref(), true)
+                (assign.target.as_ref(), elements(&assign.value), true)
+            }
+            Stmt::Expr(ast::StmtExpr { value, .. }) => {
+                let Expr::Call(call) = value.as_ref() else {
+                    continue;
+                };
+                let (Expr::Attribute(method), [argument]) =
+                    (call.func.as_ref(), &*call.arguments.args)
+                else {
+                    continue;
+                };
+                let elements = match method.attr.as_str() {
+                    "append" => Some(std::slice::from_ref(argument)),
+                    "extend" => elements(argument),
+                    _ => continue,
+                };
+                (method.value.as_ref(), elements, true)
             }
             _ => continue,
         };
         if !matches!(target, Expr::Name(name) if name.id.as_str() == "__all__") {
             continue;
         }
-        let names = strings(value)?;
-        all = Some(match (extend, all.take()) {
-            (true, Some(mut all)) => {
-                all.extend(names);
-                all
-            }
-            _ => names,
-        });
+        match (added, elements.and_then(strings)) {
+            (false, names) => all = Some(names?),
+            (true, Some(names)) => all.get_or_insert_default().extend(names),
+            // What's added that can't be read is, as a rule, another module's.
+            (true, None) => {}
+        }
     }
     all
 }
 
-/// The strings in `expr`, a list or tuple of them.
-fn strings(expr: &Expr) -> Option<Vec<String>> {
-    let elements = match expr {
-        Expr::List(list) => &list.elts,
-        Expr::Tuple(tuple) => &tuple.elts,
-        _ => return None,
-    };
+/// What's in `expr`, if it's a list or a tuple.
+fn elements(expr: &Expr) -> Option<&[Expr]> {
+    match expr {
+        Expr::List(list) => Some(&list.elts),
+        Expr::Tuple(tuple) => Some(&tuple.elts),
+        _ => None,
+    }
+}
+
+/// The strings that `elements` are, if each is one.
+fn strings(elements: &[Expr]) -> Option<Vec<String>> {
     (elements.iter())
         .map(|element| match element {
             Expr::StringLiteral(string) => Some(string.value.to_str().to_string()),
@@ -911,6 +930,42 @@ def spare(x):
             module.members[0].signature.as_deref(),
             Some("scale(mean=(0.5, 0.25)) -> (int, str)")
         );
+    }
+
+    #[test]
+    fn what_a_module_adds_to_all_is_listed() {
+        let source = r#"
+__all__ = ["first"]
+__all__.append("second")
+__all__ += others.__all__
+
+if sys.platform == "win32":
+    __all__ += ["third"]
+
+    def third():
+        """Third."""
+else:
+    __all__.extend(["fourth"])
+
+    def fourth():
+        """Fourth."""
+
+
+def first():
+    """First."""
+
+
+def second():
+    """Second."""
+
+
+def unlisted():
+    """Not in `__all__`."""
+"#;
+        let module = super::module("m", Kind::Module, source).unwrap();
+        let mut listed = names(&module);
+        listed.sort_unstable();
+        assert_eq!(listed, ["first", "fourth", "second", "third"]);
     }
 
     #[test]
