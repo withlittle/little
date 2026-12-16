@@ -341,6 +341,27 @@ fn lets_an_explicit_target_win_over_a_sections_name() {
 }
 
 #[test]
+fn reads_targets_of_one_name_to_the_same_place_as_one() {
+    // A link written twice, an alias written twice, and a target defined
+    // twice: docutils leads a reference to each by its name to the first.
+    let source = "See `Docs <https://example.com/d>`_, `Docs <https://example.com/d>`_ and Docs_;\n\
+                  `alias <Docs_>`_, `alias <Docs_>`_ and alias_; and twice_.\n\n\
+                  .. _twice: Docs_\n.. _twice: Docs_\n";
+    let (text, warnings) = markdown_with(source, DEFAULTS);
+    let link = |text: &str| format!("[{text}](<https://example.com/d>)");
+    assert_eq!(
+        text,
+        format!(
+            "See {docs}, {docs} and {docs}; {alias}, {alias} and {alias}; and {twice}.\n",
+            docs = link("Docs"),
+            alias = link("alias"),
+            twice = link("twice"),
+        )
+    );
+    assert_eq!(warnings, [""; 0]);
+}
+
+#[test]
 fn keeps_references_that_lead_nowhere_as_text() {
     let source = "See nowhere_, `two`__, dup_ and loop_.\n\n.. _dup: https://a.example.com\n\
                   .. _dup: https://b.example.com\n.. _loop: loop2_\n.. _loop2: loop_\n";
