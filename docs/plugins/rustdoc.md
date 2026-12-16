@@ -137,8 +137,9 @@ name under `#[cfg]`, like one for each platform, it documents the first.
 Doc comments are Markdown, as rustdoc reads them: `///` and `//!`,
 `/** */` and `/*! */`, and `#[doc = "..."]`.
 
-- A code block with no language is Rust, as is one with only rustdoc's
-  words for how it's tested, like `no_run` or `should_panic`.
+- A code block with no language is Rust, as is one that says `rust`, or
+  starts with one of rustdoc's words for how it's tested, like `no_run` or
+  `compile_fail,E0308`.
 - In a Rust block, a line that's `#`, or starts with `# `, is left out, as
   rustdoc hides it, and one that starts with `##` shows with `#`.
 - A heading, like `# Examples` or `# Errors`, is a bold title, like
