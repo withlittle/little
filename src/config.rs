@@ -805,6 +805,17 @@ fn level(cfg: Mapping, file: &str) -> Result<Level> {
     }
     // A key left blank is as good as not there, as in a page's frontmatter.
     level.page.retain(|_, value| !value.is_null());
+    // YAML reads `404` as a number, unless it's quoted. As text, either is
+    // the one type of page, whose templates go over those of the level
+    // beneath, however each level writes it.
+    if let Some(types) = at_mut(&mut level.theme, &["templates", "types"]) {
+        *types = (std::mem::take(types).into_iter())
+            .map(|(key, value)| match key {
+                Value::Number(number) => (number.to_string().into(), value),
+                key => (key, value),
+            })
+            .collect();
+    }
     Ok(level)
 }
 
@@ -3550,6 +3561,18 @@ mod tests {
         ));
         assert_eq!(none.types, themes.types);
         assert!(none.urls.is_empty() && none.plugins.is_empty());
+
+        // A site's go over its theme's, whichever way each writes `404`.
+        for (theirs, ours) in [("404", "\"404\""), ("\"404\"", "404")] {
+            let theme_cfg =
+                format!("theme:\n  templates:\n    types:\n      {theirs}: [theirs.html]\n");
+            std::fs::write(site.join("theme/little.yml"), theme_cfg).unwrap();
+            let sites = templates(&format!(
+                "{in_theme}  templates:\n    types:\n      {ours}: [ours.html]\n"
+            ));
+            let not_found = sites.of_type(PageType::NotFound);
+            assert_eq!(not_found, list(&["ours.html"]), "{ours} over {theirs}");
+        }
     }
 
     #[test]
