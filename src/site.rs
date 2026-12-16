@@ -67,6 +67,7 @@ use std::iter::Peekable;
 use std::mem;
 use std::path::{Component, Path, PathBuf};
 use std::slice;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
@@ -372,6 +373,9 @@ pub struct Built {
     /// its source folder, from the top of the repository, which a
     /// [`rebuild`] reads again only for another commit.
     histories: Arc<HashMap<(String, String), Arc<FileDates>>>,
+    /// Whether a build after it has started to write, so the destination
+    /// isn't as it left it: if that one failed, the next writes it all.
+    written_over: Arc<AtomicBool>,
 }
 
 /// When each file in a folder of the site's repository was added, and when
@@ -638,13 +642,6 @@ pub fn build(site_dir: &Path) -> Result<Built> {
     build_after(site_dir, None, None)
 }
 
-/// Build the site rooted at `site_dir`, as [`build`] does, but as of `time`,
-/// not now: when `little serve` started, which it keeps as the time of each
-/// build it makes, whole ones too.
-pub fn build_as_of(site_dir: &Path, time: OffsetDateTime) -> Result<Built> {
-    build_after(site_dir, None, Some(time))
-}
-
 /// Build the site rooted at `site_dir` again, after `last`, the build before
 /// it, as `little serve` does on each save. The destination ends up as
 /// [`build`] would leave it, but only what differs is written: a page is
@@ -653,11 +650,12 @@ pub fn build_as_of(site_dir: &Path, time: OffsetDateTime) -> Result<Built> {
 ///
 /// Every file is still read, but a Markdown page is parsed again only if
 /// its text, or the settings it's parsed with, have changed. If `last`
-/// went to another destination, or its files aren't there now, every page
-/// is rendered and written, as [`build`] does.
+/// went to another destination, its files aren't there now, or a build
+/// after it has written over them, as one that failed as it wrote has,
+/// every page is rendered and written, as [`build`] does.
 ///
-/// It's built as of when `last` was, so `site.built` is the same, and a
-/// page isn't rendered again for the time alone.
+/// It's built as of when `last` was, whole or not, so `site.built` is the
+/// same, and a page isn't rendered again for the time alone.
 pub fn rebuild(site_dir: &Path, last: &Built) -> Result<Built> {
     build_after(site_dir, Some(last), Some(last.time))
 }
@@ -781,10 +779,14 @@ fn build_after(
         .map(|file| file_url(&file.path))
         .collect();
     // Only a destination the last build left its marker in still holds what
-    // it wrote there.
+    // it wrote there, and only until a build after it starts to write.
     let destination = &config.destination_dir;
-    let last = last
-        .filter(|last| last.destination == *destination && destination.join(MARKER_FILE).is_file());
+    let written_over = last.map(|last| &last.written_over);
+    let last = last.filter(|last| {
+        last.destination == *destination
+            && destination.join(MARKER_FILE).is_file()
+            && !last.written_over.load(Ordering::Relaxed)
+    });
     let mut templates = DefaultHasher::new();
     theme.hash_templates(&mut templates);
 
@@ -838,6 +840,7 @@ fn build_after(
         time: now,
         histories: Arc::new(histories.kept),
         head,
+        written_over: Arc::default(),
     };
     // When every version is from a git ref, the site's plugins build none,
     // but may have warned as they started.
@@ -929,6 +932,11 @@ fn build_after(
     }
 
     let pages: usize = ready.iter().map(|version| version.pages).sum();
+    // Nothing's written before this, so a build that fails before it leaves
+    // the last one's files, for the next to build after.
+    if let Some(written_over) = written_over {
+        written_over.store(true, Ordering::Relaxed);
+    }
     match last {
         None => clear_destination(destination)?,
         // Before anything's written, as on a disk that ignores case, a file
@@ -6535,7 +6543,7 @@ mod tests {
         // Each page of a site with these settings, built in 2026.
         let pages = |settings: &str| {
             fs::write(site.join("little.yml"), format!("site:\n{settings}")).unwrap();
-            build_as_of(&site, time).unwrap();
+            build_after(&site, None, Some(time)).unwrap();
             ["index.html", "guide.html", NOT_FOUND_FILE]
                 .map(|path| fs::read_to_string(site.join("dist").join(path)).unwrap())
         };
@@ -7139,7 +7147,12 @@ mod tests {
 
         // In UTC, to the second, whatever the time's zone, and its fraction.
         // The site isn't in a repository, so git has no dates for it.
-        build_as_of(&site, git::tests::when("2026-11-19T13:37:42.5+11:00")).unwrap();
+        build_after(
+            &site,
+            None,
+            Some(git::tests::when("2026-11-19T13:37:42.5+11:00")),
+        )
+        .unwrap();
         let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
         for path in ["index.html", "guide.html", "404.html"] {
             let built = "2026-11-19T02:37:42Z &copy; 2026 Little []";
@@ -7170,7 +7183,7 @@ mod tests {
             ),
         ]);
         let time = git::tests::when("2026-11-19T02:37:42Z");
-        let built = build_as_of(&site, time).unwrap();
+        let built = build_after(&site, None, Some(time)).unwrap();
 
         // Later, a page's text changes: it alone is rendered again, as of
         // then, as the time is the same in what every page is rendered from.
@@ -7482,7 +7495,7 @@ mod tests {
             let check = |rebuilt: &Built, edit: &str| {
                 let left = contents_of(&dist);
                 // As of the same time, which each page is rendered from.
-                let built = build_as_of(&site, rebuilt.time).unwrap();
+                let built = build_after(&site, None, Some(rebuilt.time)).unwrap();
                 let fresh = contents_of(&dist);
                 let names = |files: &BTreeMap<String, Vec<u8>>| -> Vec<String> {
                     files.keys().cloned().collect()
@@ -7584,6 +7597,24 @@ mod tests {
         // Nothing's written when nothing's changed.
         let (built, unwritten) = left(&built);
         assert_eq!(unwritten, files);
+
+        // A rebuild that fails before it writes leaves the last one's files,
+        // so the next still writes only what differs.
+        write(&site, &[("docs/guide.md", "---\n- a list\n---\n# Guide\n")]);
+        rebuild(&site, &built).unwrap_err();
+        write(&site, &[("docs/guide.md", "# Guide\n\nFirst.\n")]);
+        let (built, unwritten) = left(&built);
+        assert_eq!(unwritten, files);
+
+        // One that fails as it writes, on a folder where a page goes, may
+        // have written some of its own, so the next writes them all.
+        let guide = dist.join("guide.html");
+        fs::remove_file(&guide).unwrap();
+        fs::create_dir(&guide).unwrap();
+        rebuild(&site, &built).unwrap_err();
+        fs::remove_dir(&guide).unwrap();
+        let (built, unwritten) = left(&built);
+        assert_eq!(unwritten, [""; 0]);
 
         // A page whose text changes is rendered again, alone, and its file
         // copied again.

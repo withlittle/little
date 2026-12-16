@@ -131,9 +131,6 @@ fn spawn_watcher(
             }
         };
 
-        // A build that fails as it writes leaves some of the destination
-        // newer than the last build that worked, so the next builds it all.
-        let mut failed = false;
         // Debounce: wake on the first event, then swallow the burst.
         while rx.recv().is_ok() {
             std::thread::sleep(Duration::from_millis(150));
@@ -144,14 +141,10 @@ fn spawn_watcher(
                 eprintln!("watcher error: {e}");
             }
 
+            // After the last build that worked: one that's failed since has
+            // left its files, unless it failed as it wrote.
             let before = Arc::clone(&last.lock().unwrap());
-            // Each as of when `little serve` started, as the first was built.
-            let built = match failed {
-                true => site::build_as_of(&site_dir, before.time),
-                false => site::rebuild(&site_dir, &before),
-            };
-            failed = built.is_err();
-            match built {
+            match site::rebuild(&site_dir, &before) {
                 Ok(built) => {
                     let built = Arc::new(built);
                     *last.lock().unwrap() = Arc::clone(&built);
