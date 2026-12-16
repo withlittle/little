@@ -78,7 +78,8 @@ Material for MkDocs' theme. It shows:
 - Each class's and function's signature, as Python, without a method's
   `self` or `cls`, and with each type by its name, like `ndarray` for
   `np.ndarray`. A class's is its `__init__`'s, or, for a dataclass, made
-  from its fields, as Python makes it.
+  from its fields, and those of the dataclasses in its module that it's
+  based on, as Python makes it.
 - Its docstring, and, for a class, its `__init__`'s after it.
 - Tables of its parameters and attributes, and what it returns, yields,
   receives, raises, and warns of. A parameter's type is from its
