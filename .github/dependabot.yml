@@ -6,13 +6,28 @@
 version: 2
 updates:
   - package-ecosystem: "cargo" # See documentation for possible values
-    directory: "/" # Location of package manifests
+    # Each workspace, as each has a Cargo.lock of its own: little's, each
+    # plugin's, each library's that the plugins share, and the test plugin's.
+    directories:
+      - "/"
+      - "/plugins/*"
+      - "/tests/plugin"
     schedule:
       interval: "weekly"
     # A lowercase prefix, with no scope, so its commits pass committed.toml:
     # dependabot writes "build: bump …", where it would guess "build(deps): Bump …".
     commit-message:
       prefix: "build"
+    groups:
+      # Crates that are released together, and build only at one version.
+      ruff:
+        patterns: ["ruff_*"]
+      oxc:
+        patterns: ["oxc_*"]
+      # Any other crate, in one pull request for every workspace that uses it.
+      workspaces:
+        group-by: dependency-name
+        exclude-patterns: ["ruff_*", "oxc_*"]
 
   # The actions the workflows use, with .github/workflows/actions.lock, which
   # holds the commit of each.
