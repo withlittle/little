@@ -208,7 +208,7 @@ pub fn read(root: &str, source: &Source, warnings: &mut Vec<String>) -> Module {
         if comment.is_module() {
             docs.get_or_insert(comment);
         } else if (comment.has("typedef") || comment.has("callback")) && !comment.is_hidden() {
-            typedefs.push(comment);
+            typedefs.extend(comment.types());
         } else if !comment.is_standalone() {
             comments.insert(found.attached_to, comment);
         }

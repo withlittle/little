@@ -580,6 +580,27 @@ fn a_javascript_module_documents_jsdoc_types_and_commonjs_exports() {
 }
 
 #[test]
+fn each_typedef_in_a_comment_is_a_type_of_its_own() {
+    let source = "/**\n * Two points.\n * @typedef {Object} First\n * @property {string} a The a.\n \
+                  * @typedef {Object} Second\n * @property {number} b The b.\n \
+                  * @callback Each\n * @param {First} first The first.\n */\n\n\
+                  /**\n * Takes one.\n * @param {Second} second The second.\n */\n\
+                  export function take(second) {}\n";
+    let (added, _) = built("typedefs", &[("index.js", source)]);
+    assert_eq!(added.warnings, Vec::<String>::new());
+    let page = markdown(&added, "api/README.md");
+    assert_has(
+        page,
+        &[
+            "## `Each`\n\n`type alias`\n\n```js\ntype Each = (first: First) => void\n```",
+            "## `First`\n\n`type alias`\n\n```js\ntype First = {\n  a: string;\n}\n```\n\n\
+             Two points.\n",
+            "## `Second`\n\n`type alias`\n\n```js\ntype Second = {\n  b: number;\n}\n```",
+        ],
+    );
+}
+
+#[test]
 fn a_default_export_is_called_default_or_labelled_so() {
     let (added, _) = built(
         "defaults",
