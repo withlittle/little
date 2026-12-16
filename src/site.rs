@@ -516,15 +516,46 @@ struct Source {
     theme: Theme,
     pages: Vec<Page>,
     /// The source's files that aren't pages, and those its plugins add.
-    files: Vec<StaticFile>,
+    files: Vec<Copied>,
     /// Its plugins, which go on to hook into putting its pages in the theme.
     plugins: Plugins,
     /// Where its source folder is in the site's repository, if the site
     /// says which that is.
     in_repo: Option<InRepo>,
     /// The files it's read from, if it's from a git ref, which are kept
-    /// until it's built, as its plugins can read them.
+    /// until it's written, as its plugins can read them, and those of its
+    /// files that are copied as they are are read from there.
     checkout: Option<git::Checkout>,
+}
+
+/// A file a version of a site writes as it is, like an image.
+struct Copied {
+    /// Its path in the version's folder.
+    path: PathBuf,
+    /// What it's copied from, to name it in errors.
+    origin: String,
+    contents: Contents,
+}
+
+/// What a file a version of a site writes as it is holds.
+enum Contents {
+    /// Read, or made, already.
+    Held(Vec<u8>),
+    /// In the source still, in the file at this path, which is read only as
+    /// it's written: a build holds one such file at a time, however many
+    /// its versions have, and however large.
+    OnDisk(PathBuf),
+}
+
+impl Contents {
+    /// What it holds, read from its file if it's there still, which an error
+    /// calls `origin`.
+    fn read(self, origin: &str) -> Result<Vec<u8>> {
+        match self {
+            Contents::Held(contents) => Ok(contents),
+            Contents::OnDisk(file) => fs::read(file).with_context(|| format!("reading {origin}")),
+        }
+    }
 }
 
 /// Where a version's source folder is in the site's repository, so each of
@@ -614,8 +645,11 @@ struct Ready {
     outputs: Vec<Output>,
     /// The source's other files, and, for the version at the root of the
     /// site, the theme's static files.
-    static_files: Vec<StaticFile>,
+    static_files: Vec<Copied>,
     search_files: Vec<search::File>,
+    /// The files it's read from, if it's from a git ref, which are kept
+    /// until its files that are copied as they are are written.
+    checkout: Option<git::Checkout>,
 }
 
 impl Ready {
@@ -791,9 +825,11 @@ fn build_after(
     theme.hash_templates(&mut templates);
 
     // Every version is read, and every page rendered, before the destination
-    // is touched, so a build that fails leaves the last one in place. The
-    // site's plugins build the version of its files as they are; one from a
-    // git ref starts its own, with its own settings.
+    // is touched, so a build that fails leaves the last one in place. Only a
+    // file that's copied as it is, like an image, is read as it's written,
+    // so one that can't be read then stops the build part-way. The site's
+    // plugins build the version of its files as they are; one from a git ref
+    // starts its own, with its own settings.
     let mut site_plugins = Some(plugins);
     let mut sources = Vec::new();
     for &version in &versions {
@@ -1147,9 +1183,8 @@ fn read_source(
         let (rel, origin, contents, added) = match found {
             Found::OnDisk(file) => {
                 let origin = describe(&file);
-                let contents = fs::read(&file).with_context(|| format!("reading {origin}"))?;
                 let rel = file.strip_prefix(source_dir)?.to_path_buf();
-                (rel, origin, contents, false)
+                (rel, origin, Contents::OnDisk(file), false)
             }
             Found::Added { plugin, contents } => {
                 let origin = match &checkout {
@@ -1157,21 +1192,22 @@ fn read_source(
                     None => format!("plugin `{plugin}`'s {path}"),
                 };
                 added_by.insert(path.clone(), plugin);
-                (PathBuf::from(path), origin, contents, true)
+                (PathBuf::from(path), origin, Contents::Held(contents), true)
             }
         };
         let format = match rel.extension().and_then(|s| s.to_str()) {
             Some("md") => Format::Markdown,
             Some(extension) if plugins.reads(extension) => Format::Plugin,
             _ => {
-                files.push(StaticFile {
+                files.push(Copied {
                     path: rel,
-                    contents,
                     origin,
+                    contents,
                 });
                 continue;
             }
         };
+        let contents = contents.read(&origin)?;
         let mut text = String::from_utf8(contents).with_context(|| format!("reading {origin}"))?;
         // Some editors start a file with a byte order mark, which isn't its text.
         if text.starts_with('\u{feff}') {
@@ -1309,9 +1345,9 @@ fn read_source(
         // plugin adds a page as, which is written there, though it's not
         // the page's source. A file a plugin reads has its parts written
         // beside it.
-        let as_written = StaticFile {
+        let as_written = Copied {
             path: page.rel.clone(),
-            contents: written.unwrap_or(text).into_bytes(),
+            contents: Contents::Held(written.unwrap_or(text).into_bytes()),
             origin: page.origin.clone(),
         };
         match as_markdown {
@@ -1319,9 +1355,9 @@ fn read_source(
             None => files.push(as_written),
             Some(as_markdown) => {
                 files.extend((!page.added).then_some(as_written));
-                files.push(StaticFile {
+                files.push(Copied {
                     path: markdown_path(&page.rel),
-                    contents: as_markdown.into_bytes(),
+                    contents: Contents::Held(as_markdown.into_bytes()),
                     origin: format!("{}, as Markdown", page.origin),
                 });
             }
@@ -1410,7 +1446,7 @@ fn finish(
         files,
         mut plugins,
         in_repo,
-        checkout: _checkout,
+        checkout,
     } = source;
 
     // What little works out is the bottom of the cascade: the nav it builds
@@ -1699,8 +1735,13 @@ fn finish(
     // source's wins, as a theme's own file wins over that of the theme it
     // builds on.
     let theme_files = if place.is_root() { theme_files } else { &[] };
+    let theme_files = theme_files.iter().cloned().map(|file| Copied {
+        path: file.path,
+        origin: file.origin,
+        contents: Contents::Held(file.contents),
+    });
     let mut static_files = BTreeMap::new();
-    for file in files.into_iter().chain(theme_files.iter().cloned()) {
+    for file in files.into_iter().chain(theme_files) {
         static_files.entry(file.path.clone()).or_insert(file);
     }
     let mut static_files: Vec<_> = static_files.into_values().collect();
@@ -1859,9 +1900,9 @@ fn finish(
             Some(git_ref) => format!("plugin `{plugin}`'s {} at {git_ref}", file.path),
             None => format!("plugin `{plugin}`'s {}", file.path),
         };
-        static_files.push(StaticFile {
+        static_files.push(Copied {
             path: PathBuf::from(file.path),
-            contents: file.contents,
+            contents: Contents::Held(file.contents),
             origin,
         });
     }
@@ -1901,6 +1942,7 @@ fn finish(
         outputs,
         static_files,
         search_files,
+        checkout,
     })
 }
 
@@ -1919,6 +1961,8 @@ fn write_version(
         outputs,
         static_files,
         search_files,
+        // Kept until the files that are read from it are written.
+        checkout: _checkout,
         ..
     } = version;
     // Whether a file with `contents` needs writing, which it's noted with.
@@ -1951,8 +1995,9 @@ fn write_version(
     // serve` would rebuild forever. A build must only ever read its sources.
     for file in static_files {
         let path = destination.join(&file.path);
-        if differs(&path, &file.contents, built)? {
-            write_file(&path, &file.contents)?;
+        let contents = file.contents.read(&file.origin)?;
+        if differs(&path, &contents, built)? {
+            write_file(&path, &contents)?;
         }
         let path = path.strip_prefix(root)?.to_path_buf();
         built.origins.insert(path.clone(), file.origin);
@@ -6172,6 +6217,7 @@ mod tests {
             &[
                 ("docs/README.md", "# Old home\n"),
                 ("docs/old.md", "# Old\n"),
+                ("docs/old.svg", "<svg/>"),
             ],
             &[
                 ("little.yml", &site_cfg),
@@ -6198,6 +6244,9 @@ mod tests {
         assert_eq!(read("1.4/old.html"), "/proj/1.4/old.md");
         assert_eq!(read("1.4/old.md"), "# Old\n");
         assert_eq!(read("old.md"), "The theme's\n");
+        // And its other files, each read from its ref only as it's written.
+        assert_eq!(read("1.4/old.svg"), "<svg/>");
+        assert!(!dist.join("old.svg").exists());
     }
 
     #[test]
