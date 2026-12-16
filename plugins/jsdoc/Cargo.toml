@@ -12,11 +12,11 @@ crate-type = ["cdylib"]
 
 [dependencies]
 little-api-reference = { path = "../api_reference" }
-oxc_allocator = "0.159.0"
-oxc_ast = "0.159.0"
-oxc_codegen = { version = "0.159.0", default-features = false }
-oxc_parser = { version = "0.159.0", default-features = false }
-oxc_span = "0.159.0"
+oxc_allocator = "0.162.0"
+oxc_ast = "0.162.0"
+oxc_codegen = { version = "0.162.0", default-features = false }
+oxc_parser = { version = "0.162.0", default-features = false }
+oxc_span = "0.162.0"
 pulldown-cmark = { version = "0.13.4", default-features = false }
 wit-bindgen = "0.63"
 
