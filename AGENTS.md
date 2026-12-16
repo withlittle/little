@@ -35,6 +35,11 @@ cargo clippy --manifest-path plugins/markup/Cargo.toml --all-targets
 # (cargo install --locked cargo-about@0.9.2)
 scripts/notices.sh little target/notices/little.md # or any plugin, like pydoc
 
+# the commit of each action the workflows use, in
+# .github/workflows/actions.lock, after you add or change one
+# (gh extension install github/gh-actions-lock)
+gh actions-lock
+
 # time a build of a large site, before and after a change to how fast it is
 scripts/bench.sh                # 2,000 pages, or as many as you give it
 cargo build --profile profiling # target/profiling/little, for a profiler
