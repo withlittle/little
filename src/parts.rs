@@ -298,7 +298,7 @@ mod tests {
         let parts = vec![markdown("```python\nprint(1)"), markdown("After")];
         assert_eq!(
             html(parts),
-            "<pre><code class=\"language-python\">print(1)</code></pre>\n<p>After</p>\n"
+            "<pre><code class=\"language-python\">print(1)\n</code></pre>\n<p>After</p>\n"
         );
     }
 
