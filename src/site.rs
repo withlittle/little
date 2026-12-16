@@ -67,6 +67,7 @@ use std::iter::Peekable;
 use std::mem;
 use std::path::{Component, Path, PathBuf};
 use std::slice;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
@@ -372,6 +373,9 @@ pub struct Built {
     /// its source folder, from the top of the repository, which a
     /// [`rebuild`] reads again only for another commit.
     histories: Arc<HashMap<(String, String), Arc<FileDates>>>,
+    /// Whether a build after it has started to write, so the destination
+    /// isn't as it left it: if that one failed, the next writes it all.
+    written_over: Arc<AtomicBool>,
 }
 
 /// When each file in a folder of the site's repository was added, and when
@@ -512,15 +516,46 @@ struct Source {
     theme: Theme,
     pages: Vec<Page>,
     /// The source's files that aren't pages, and those its plugins add.
-    files: Vec<StaticFile>,
+    files: Vec<Copied>,
     /// Its plugins, which go on to hook into putting its pages in the theme.
     plugins: Plugins,
     /// Where its source folder is in the site's repository, if the site
     /// says which that is.
     in_repo: Option<InRepo>,
     /// The files it's read from, if it's from a git ref, which are kept
-    /// until it's built, as its plugins can read them.
+    /// until it's written, as its plugins can read them, and those of its
+    /// files that are copied as they are are read from there.
     checkout: Option<git::Checkout>,
+}
+
+/// A file a version of a site writes as it is, like an image.
+struct Copied {
+    /// Its path in the version's folder.
+    path: PathBuf,
+    /// What it's copied from, to name it in errors.
+    origin: String,
+    contents: Contents,
+}
+
+/// What a file a version of a site writes as it is holds.
+enum Contents {
+    /// Read, or made, already.
+    Held(Vec<u8>),
+    /// In the source still, in the file at this path, which is read only as
+    /// it's written: a build holds one such file at a time, however many
+    /// its versions have, and however large.
+    OnDisk(PathBuf),
+}
+
+impl Contents {
+    /// What it holds, read from its file if it's there still, which an error
+    /// calls `origin`.
+    fn read(self, origin: &str) -> Result<Vec<u8>> {
+        match self {
+            Contents::Held(contents) => Ok(contents),
+            Contents::OnDisk(file) => fs::read(file).with_context(|| format!("reading {origin}")),
+        }
+    }
 }
 
 /// Where a version's source folder is in the site's repository, so each of
@@ -610,8 +645,11 @@ struct Ready {
     outputs: Vec<Output>,
     /// The source's other files, and, for the version at the root of the
     /// site, the theme's static files.
-    static_files: Vec<StaticFile>,
+    static_files: Vec<Copied>,
     search_files: Vec<search::File>,
+    /// The files it's read from, if it's from a git ref, which are kept
+    /// until its files that are copied as they are are written.
+    checkout: Option<git::Checkout>,
 }
 
 impl Ready {
@@ -638,13 +676,6 @@ pub fn build(site_dir: &Path) -> Result<Built> {
     build_after(site_dir, None, None)
 }
 
-/// Build the site rooted at `site_dir`, as [`build`] does, but as of `time`,
-/// not now: when `little serve` started, which it keeps as the time of each
-/// build it makes, whole ones too.
-pub fn build_as_of(site_dir: &Path, time: OffsetDateTime) -> Result<Built> {
-    build_after(site_dir, None, Some(time))
-}
-
 /// Build the site rooted at `site_dir` again, after `last`, the build before
 /// it, as `little serve` does on each save. The destination ends up as
 /// [`build`] would leave it, but only what differs is written: a page is
@@ -653,11 +684,12 @@ pub fn build_as_of(site_dir: &Path, time: OffsetDateTime) -> Result<Built> {
 ///
 /// Every file is still read, but a Markdown page is parsed again only if
 /// its text, or the settings it's parsed with, have changed. If `last`
-/// went to another destination, or its files aren't there now, every page
-/// is rendered and written, as [`build`] does.
+/// went to another destination, its files aren't there now, or a build
+/// after it has written over them, as one that failed as it wrote has,
+/// every page is rendered and written, as [`build`] does.
 ///
-/// It's built as of when `last` was, so `site.built` is the same, and a
-/// page isn't rendered again for the time alone.
+/// It's built as of when `last` was, whole or not, so `site.built` is the
+/// same, and a page isn't rendered again for the time alone.
 pub fn rebuild(site_dir: &Path, last: &Built) -> Result<Built> {
     build_after(site_dir, Some(last), Some(last.time))
 }
@@ -781,17 +813,23 @@ fn build_after(
         .map(|file| file_url(&file.path))
         .collect();
     // Only a destination the last build left its marker in still holds what
-    // it wrote there.
+    // it wrote there, and only until a build after it starts to write.
     let destination = &config.destination_dir;
-    let last = last
-        .filter(|last| last.destination == *destination && destination.join(MARKER_FILE).is_file());
+    let written_over = last.map(|last| &last.written_over);
+    let last = last.filter(|last| {
+        last.destination == *destination
+            && destination.join(MARKER_FILE).is_file()
+            && !last.written_over.load(Ordering::Relaxed)
+    });
     let mut templates = DefaultHasher::new();
     theme.hash_templates(&mut templates);
 
     // Every version is read, and every page rendered, before the destination
-    // is touched, so a build that fails leaves the last one in place. The
-    // site's plugins build the version of its files as they are; one from a
-    // git ref starts its own, with its own settings.
+    // is touched, so a build that fails leaves the last one in place. Only a
+    // file that's copied as it is, like an image, is read as it's written,
+    // so one that can't be read then stops the build part-way. The site's
+    // plugins build the version of its files as they are; one from a git ref
+    // starts its own, with its own settings.
     let mut site_plugins = Some(plugins);
     let mut sources = Vec::new();
     for &version in &versions {
@@ -838,6 +876,7 @@ fn build_after(
         time: now,
         histories: Arc::new(histories.kept),
         head,
+        written_over: Arc::default(),
     };
     // When every version is from a git ref, the site's plugins build none,
     // but may have warned as they started.
@@ -929,6 +968,11 @@ fn build_after(
     }
 
     let pages: usize = ready.iter().map(|version| version.pages).sum();
+    // Nothing's written before this, so a build that fails before it leaves
+    // the last one's files, for the next to build after.
+    if let Some(written_over) = written_over {
+        written_over.store(true, Ordering::Relaxed);
+    }
     match last {
         None => clear_destination(destination)?,
         // Before anything's written, as on a disk that ignores case, a file
@@ -1139,9 +1183,8 @@ fn read_source(
         let (rel, origin, contents, added) = match found {
             Found::OnDisk(file) => {
                 let origin = describe(&file);
-                let contents = fs::read(&file).with_context(|| format!("reading {origin}"))?;
                 let rel = file.strip_prefix(source_dir)?.to_path_buf();
-                (rel, origin, contents, false)
+                (rel, origin, Contents::OnDisk(file), false)
             }
             Found::Added { plugin, contents } => {
                 let origin = match &checkout {
@@ -1149,21 +1192,22 @@ fn read_source(
                     None => format!("plugin `{plugin}`'s {path}"),
                 };
                 added_by.insert(path.clone(), plugin);
-                (PathBuf::from(path), origin, contents, true)
+                (PathBuf::from(path), origin, Contents::Held(contents), true)
             }
         };
         let format = match rel.extension().and_then(|s| s.to_str()) {
             Some("md") => Format::Markdown,
             Some(extension) if plugins.reads(extension) => Format::Plugin,
             _ => {
-                files.push(StaticFile {
+                files.push(Copied {
                     path: rel,
-                    contents,
                     origin,
+                    contents,
                 });
                 continue;
             }
         };
+        let contents = contents.read(&origin)?;
         let mut text = String::from_utf8(contents).with_context(|| format!("reading {origin}"))?;
         // Some editors start a file with a byte order mark, which isn't its text.
         if text.starts_with('\u{feff}') {
@@ -1301,9 +1345,9 @@ fn read_source(
         // plugin adds a page as, which is written there, though it's not
         // the page's source. A file a plugin reads has its parts written
         // beside it.
-        let as_written = StaticFile {
+        let as_written = Copied {
             path: page.rel.clone(),
-            contents: written.unwrap_or(text).into_bytes(),
+            contents: Contents::Held(written.unwrap_or(text).into_bytes()),
             origin: page.origin.clone(),
         };
         match as_markdown {
@@ -1311,9 +1355,9 @@ fn read_source(
             None => files.push(as_written),
             Some(as_markdown) => {
                 files.extend((!page.added).then_some(as_written));
-                files.push(StaticFile {
+                files.push(Copied {
                     path: markdown_path(&page.rel),
-                    contents: as_markdown.into_bytes(),
+                    contents: Contents::Held(as_markdown.into_bytes()),
                     origin: format!("{}, as Markdown", page.origin),
                 });
             }
@@ -1402,7 +1446,7 @@ fn finish(
         files,
         mut plugins,
         in_repo,
-        checkout: _checkout,
+        checkout,
     } = source;
 
     // What little works out is the bottom of the cascade: the nav it builds
@@ -1691,8 +1735,13 @@ fn finish(
     // source's wins, as a theme's own file wins over that of the theme it
     // builds on.
     let theme_files = if place.is_root() { theme_files } else { &[] };
+    let theme_files = theme_files.iter().cloned().map(|file| Copied {
+        path: file.path,
+        origin: file.origin,
+        contents: Contents::Held(file.contents),
+    });
     let mut static_files = BTreeMap::new();
-    for file in files.into_iter().chain(theme_files.iter().cloned()) {
+    for file in files.into_iter().chain(theme_files) {
         static_files.entry(file.path.clone()).or_insert(file);
     }
     let mut static_files: Vec<_> = static_files.into_values().collect();
@@ -1851,9 +1900,9 @@ fn finish(
             Some(git_ref) => format!("plugin `{plugin}`'s {} at {git_ref}", file.path),
             None => format!("plugin `{plugin}`'s {}", file.path),
         };
-        static_files.push(StaticFile {
+        static_files.push(Copied {
             path: PathBuf::from(file.path),
-            contents: file.contents,
+            contents: Contents::Held(file.contents),
             origin,
         });
     }
@@ -1893,6 +1942,7 @@ fn finish(
         outputs,
         static_files,
         search_files,
+        checkout,
     })
 }
 
@@ -1911,6 +1961,8 @@ fn write_version(
         outputs,
         static_files,
         search_files,
+        // Kept until the files that are read from it are written.
+        checkout: _checkout,
         ..
     } = version;
     // Whether a file with `contents` needs writing, which it's noted with.
@@ -1943,8 +1995,9 @@ fn write_version(
     // serve` would rebuild forever. A build must only ever read its sources.
     for file in static_files {
         let path = destination.join(&file.path);
-        if differs(&path, &file.contents, built)? {
-            write_file(&path, &file.contents)?;
+        let contents = file.contents.read(&file.origin)?;
+        if differs(&path, &contents, built)? {
+            write_file(&path, &contents)?;
         }
         let path = path.strip_prefix(root)?.to_path_buf();
         built.origins.insert(path.clone(), file.origin);
@@ -1996,6 +2049,14 @@ fn page_from(
         .unwrap_or_else(|| fallback_title(&rel));
 
     let url = derive_url(&rel);
+    // In a URL, a `#` or a `?` ends the path, and `%25` is a `%`, so a link
+    // to the page, like the nav's, would lead somewhere else.
+    if url.contains(['#', '?']) || percent_decode_str(&url).decode_utf8_lossy() != url {
+        bail!(
+            "{origin} would be the page at {url}, which a browser reads as another address: \
+             rename it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+        );
+    }
     let out_path = out_path_for_url(destination, &url);
     let page_type = page_type(&rel);
 
@@ -3167,6 +3228,43 @@ mod tests {
         // caught, for now.
         assert!(check("guide.md", "guide/install.md").is_ok());
         assert!(check("API.md", "api.md").is_ok());
+    }
+
+    #[test]
+    fn a_page_whose_name_a_url_cant_hold_stops_the_build() {
+        let site_with = |file: &str| {
+            scratch(&[
+                ("little.yml", IN_THEME),
+                ("theme/_templates/default.html", "{{ page.title }}"),
+                (&format!("docs/{file}"), "# Page\n"),
+            ])
+        };
+        // Windows has no file with a `?` in its name.
+        let question = (!cfg!(windows)).then_some(("what?.md", "/what?"));
+        let named = [
+            ("c#.md", "/c#"),
+            ("50%25.md", "/50%25"),
+            ("f#/intro.md", "/f#/intro"),
+        ];
+        for (file, url) in named.into_iter().chain(question) {
+            let (_tmp, site) = site_with(file);
+            let message = format!("{:#}", build(&site).unwrap_err());
+            let why = format!(
+                " would be the page at {url}, which a browser reads as another address: rename \
+                 it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+            );
+            assert!(message.ends_with(&why), "{message}");
+            assert!(
+                message.contains(file.rsplit('/').next().unwrap()),
+                "{message}"
+            );
+        }
+
+        // A `%` that isn't a code is itself, and a space is a space.
+        for file in ["100%.md", "a b.md"] {
+            let (_tmp, site) = site_with(file);
+            build(&site).unwrap();
+        }
     }
 
     #[test]
@@ -6119,6 +6217,7 @@ mod tests {
             &[
                 ("docs/README.md", "# Old home\n"),
                 ("docs/old.md", "# Old\n"),
+                ("docs/old.svg", "<svg/>"),
             ],
             &[
                 ("little.yml", &site_cfg),
@@ -6145,6 +6244,9 @@ mod tests {
         assert_eq!(read("1.4/old.html"), "/proj/1.4/old.md");
         assert_eq!(read("1.4/old.md"), "# Old\n");
         assert_eq!(read("old.md"), "The theme's\n");
+        // And its other files, each read from its ref only as it's written.
+        assert_eq!(read("1.4/old.svg"), "<svg/>");
+        assert!(!dist.join("old.svg").exists());
     }
 
     #[test]
@@ -6535,7 +6637,7 @@ mod tests {
         // Each page of a site with these settings, built in 2026.
         let pages = |settings: &str| {
             fs::write(site.join("little.yml"), format!("site:\n{settings}")).unwrap();
-            build_as_of(&site, time).unwrap();
+            build_after(&site, None, Some(time)).unwrap();
             ["index.html", "guide.html", NOT_FOUND_FILE]
                 .map(|path| fs::read_to_string(site.join("dist").join(path)).unwrap())
         };
@@ -7139,7 +7241,12 @@ mod tests {
 
         // In UTC, to the second, whatever the time's zone, and its fraction.
         // The site isn't in a repository, so git has no dates for it.
-        build_as_of(&site, git::tests::when("2026-11-19T13:37:42.5+11:00")).unwrap();
+        build_after(
+            &site,
+            None,
+            Some(git::tests::when("2026-11-19T13:37:42.5+11:00")),
+        )
+        .unwrap();
         let read = |path: &str| fs::read_to_string(site.join("dist").join(path)).unwrap();
         for path in ["index.html", "guide.html", "404.html"] {
             let built = "2026-11-19T02:37:42Z &copy; 2026 Little []";
@@ -7170,7 +7277,7 @@ mod tests {
             ),
         ]);
         let time = git::tests::when("2026-11-19T02:37:42Z");
-        let built = build_as_of(&site, time).unwrap();
+        let built = build_after(&site, None, Some(time)).unwrap();
 
         // Later, a page's text changes: it alone is rendered again, as of
         // then, as the time is the same in what every page is rendered from.
@@ -7482,7 +7589,7 @@ mod tests {
             let check = |rebuilt: &Built, edit: &str| {
                 let left = contents_of(&dist);
                 // As of the same time, which each page is rendered from.
-                let built = build_as_of(&site, rebuilt.time).unwrap();
+                let built = build_after(&site, None, Some(rebuilt.time)).unwrap();
                 let fresh = contents_of(&dist);
                 let names = |files: &BTreeMap<String, Vec<u8>>| -> Vec<String> {
                     files.keys().cloned().collect()
@@ -7584,6 +7691,24 @@ mod tests {
         // Nothing's written when nothing's changed.
         let (built, unwritten) = left(&built);
         assert_eq!(unwritten, files);
+
+        // A rebuild that fails before it writes leaves the last one's files,
+        // so the next still writes only what differs.
+        write(&site, &[("docs/guide.md", "---\n- a list\n---\n# Guide\n")]);
+        rebuild(&site, &built).unwrap_err();
+        write(&site, &[("docs/guide.md", "# Guide\n\nFirst.\n")]);
+        let (built, unwritten) = left(&built);
+        assert_eq!(unwritten, files);
+
+        // One that fails as it writes, on a folder where a page goes, may
+        // have written some of its own, so the next writes them all.
+        let guide = dist.join("guide.html");
+        fs::remove_file(&guide).unwrap();
+        fs::create_dir(&guide).unwrap();
+        rebuild(&site, &built).unwrap_err();
+        fs::remove_dir(&guide).unwrap();
+        let (built, unwritten) = left(&built);
+        assert_eq!(unwritten, [""; 0]);
 
         // A page whose text changes is rendered again, alone, and its file
         // copied again.

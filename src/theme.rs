@@ -133,19 +133,10 @@ impl PageType {
 }
 
 impl<'de> Deserialize<'de> for PageType {
-    /// A type by its name, as `theme.templates.types` lists each. YAML reads
-    /// `404` as a number, unless it's quoted, so either names the 404 page.
+    /// A type by its name, as `theme.templates.types` lists each: as text,
+    /// which each level of the config makes of a `404` YAML read as a number.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Name {
-            Text(String),
-            Number(u64),
-        }
-        let name = match Name::deserialize(deserializer)? {
-            Name::Text(name) => name,
-            Name::Number(number) => number.to_string(),
-        };
+        let name = String::deserialize(deserializer)?;
         let named = |page_type: &Self| page_type.name() == name;
         Self::ALL.into_iter().find(named).ok_or_else(|| {
             let names = Self::ALL.map(|page_type| format!("`{}`", page_type.name()));
