@@ -157,6 +157,32 @@ impl Comment {
         }
     }
 
+    /// A comment for each type it defines with `@typedef` or `@callback`,
+    /// each with the tags from its own to the next's, as TypeScript reads
+    /// them. The first has what's before it, too.
+    pub fn types(self) -> Vec<Comment> {
+        let defines = |tag: &Tag| matches!(tag.name.as_str(), "typedef" | "callback");
+        let mut types = vec![Comment {
+            description: self.description,
+            tags: Vec::new(),
+        }];
+        for tag in self.tags {
+            if defines(&tag)
+                && types
+                    .last()
+                    .is_some_and(|last| last.tags.iter().any(defines))
+            {
+                types.push(Comment {
+                    description: String::new(),
+                    tags: Vec::new(),
+                });
+            }
+            let last = types.len() - 1;
+            types[last].tags.push(tag);
+        }
+        types
+    }
+
     /// The text of each of its tags called one of `names`, in order.
     pub fn texts(&self, names: &'static [&'static str]) -> impl Iterator<Item = &str> {
         (self.tags.iter())
