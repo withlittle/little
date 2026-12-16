@@ -55,10 +55,12 @@ pub fn read(
                 continue;
             }
         };
-        if reader::ignored(&text) {
+        // Go's compiler takes a byte order mark at the start of a file.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        if reader::ignored(text) {
             continue;
         }
-        match reader::read(&text) {
+        match reader::read(text) {
             Ok(file) => files.push((path, file)),
             Err(reason) => warnings.push(format!("can't parse `{path}`: {reason}")),
         }

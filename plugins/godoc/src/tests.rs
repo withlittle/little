@@ -109,6 +109,17 @@ fn the_modules_path_is_its_go_mods_module_line() {
 }
 
 #[test]
+fn a_file_that_starts_with_a_byte_order_mark_is_read() {
+    let marked = "\u{feff}// Package demo runs things.\npackage demo\n\n\
+                  // Marked is marked.\nfunc Marked() {}\n";
+    let left_out = "\u{feff}//go:build ignore\n\npackage main\n";
+    let (added, _) = built("mark", &[("demo.go", marked), ("gen.go", left_out)]);
+    assert!(added.warnings.is_empty(), "{:?}", added.warnings);
+    let page = markdown(&added, "api/README.md");
+    assert_has(page, &["Package demo runs things.", "## `Marked`"]);
+}
+
+#[test]
 fn a_module_needs_a_go_mod_that_names_its_path() {
     let root = folder_with(
         "little-godoc",
