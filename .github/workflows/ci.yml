@@ -156,7 +156,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check commit messages (Conventional Commits)
-        uses: crate-ci/committed@v1.1.11
+        uses: crate-ci/committed@v1.1.12
 
   # GitHub runs each action at the commit .github/workflows/actions.lock
   # holds for it. A pull request doesn't run the jobs that release, so one
