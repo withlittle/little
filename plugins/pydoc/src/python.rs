@@ -1,12 +1,13 @@
 //! Python's modules, read with Ruff's parser into what they document.
 
 use little_api_reference::text;
+use ruff_python_ast::visitor::source_order::{self, SourceOrderVisitor};
 use ruff_python_ast::visitor::transformer::{Transformer, walk_expr};
 use ruff_python_ast::{self as ast, Expr, Stmt};
 use ruff_python_codegen::{Generator, Indentation};
 use ruff_python_parser::{parse_expression, parse_module};
 use ruff_source_file::LineEnding;
-use ruff_text_size::Ranged;
+use ruff_text_size::{Ranged, TextRange};
 
 use crate::docstring;
 use crate::model::{Kind, Object, Parameter, Section};
@@ -35,8 +36,8 @@ pub fn module(name: &str, kind: Kind, source: &str) -> Result<Object, String> {
     Ok(module)
 }
 
-/// The sections of `docstring`, with the types it gives by their names, as
-/// annotations are.
+/// The sections of `docstring`, with each name in the types it gives on
+/// its own, as an annotation's are.
 fn parse_docs(docstring: &str) -> Vec<Section> {
     let mut sections = docstring::parse(docstring);
     for section in &mut sections {
@@ -44,12 +45,40 @@ fn parse_docs(docstring: &str) -> Vec<Section> {
             continue;
         };
         for ty in items.iter_mut().filter_map(|item| item.ty.as_mut()) {
-            if let Ok(parsed) = parse_expression(ty) {
-                *ty = annotation(parsed.expr());
-            }
+            *ty = named(ty);
         }
     }
     sections
+}
+
+/// `ty`, a type as a docstring writes it, with each name in it on its own,
+/// like `ndarray` for `np.ndarray`, if it reads as Python. The rest is as
+/// it's written, as a type like `array-like` isn't the code it reads as.
+fn named(ty: &str) -> String {
+    let Ok(parsed) = parse_expression(ty) else {
+        return ty.to_string();
+    };
+    let mut dotted = Dotted(Vec::new());
+    dotted.visit_expr(parsed.expr());
+    let mut named = ty.to_string();
+    // The last first, so that those before it stay where they are.
+    for (range, name) in dotted.0.into_iter().rev() {
+        named.replace_range(range.to_std_range(), name);
+    }
+    named
+}
+
+/// The names with dots in an expression, in order: where each is, and its
+/// last part.
+struct Dotted<'a>(Vec<(TextRange, &'a str)>);
+
+impl<'a> SourceOrderVisitor<'a> for Dotted<'a> {
+    fn visit_expr(&mut self, expr: &'a Expr) {
+        match expr {
+            Expr::Attribute(attribute) => self.0.push((attribute.range, attribute.attr.as_str())),
+            _ => source_order::walk_expr(self, expr),
+        }
+    }
 }
 
 /// Reads what a module's code defines.
@@ -62,8 +91,7 @@ impl Reader<'_> {
     /// that is, in a class if `in_class`.
     fn members(&self, body: &[Stmt], in_class: bool) -> Vec<Object> {
         let mut members: Vec<Object> = Vec::new();
-        for (i, stmt) in body.iter().enumerate() {
-            let next = body.get(i + 1);
+        for (stmt, next) in statements(body) {
             let object = match stmt {
                 Stmt::ClassDef(class) => self.class(class),
                 Stmt::FunctionDef(function) => self.function(function, in_class),
@@ -334,6 +362,41 @@ impl Reader<'_> {
     }
 }
 
+/// The statements in `body`, each with the one after it, and, in place of
+/// an `if` or a `try`, those in its branches. Those in an `else` or an
+/// `except` are last, so that what both branches define is as the first
+/// defines it.
+fn statements(body: &[Stmt]) -> Vec<(&Stmt, Option<&Stmt>)> {
+    let mut found = Vec::new();
+    let mut otherwise: Vec<&[Stmt]> = Vec::new();
+    for (i, stmt) in body.iter().enumerate() {
+        match stmt {
+            Stmt::If(branches) => {
+                found.extend(statements(&branches.body));
+                otherwise.extend(
+                    branches
+                        .elif_else_clauses
+                        .iter()
+                        .map(|clause| &clause.body[..]),
+                );
+            }
+            Stmt::Try(attempt) => {
+                for body in [&attempt.body, &attempt.orelse, &attempt.finalbody] {
+                    found.extend(statements(body));
+                }
+                for ast::ExceptHandler::ExceptHandler(handler) in &attempt.handlers {
+                    otherwise.push(&handler.body);
+                }
+            }
+            _ => found.push((stmt, body.get(i + 1))),
+        }
+    }
+    for body in otherwise {
+        found.extend(statements(body));
+    }
+    found
+}
+
 /// The sections of the docstring `body` starts with, if it does.
 fn docs(body: &[Stmt]) -> Vec<Section> {
     body.first()
@@ -401,9 +464,14 @@ fn annotation(expr: &Expr) -> String {
     code(&expr)
 }
 
-/// `expr` as Ruff writes it.
+/// `expr` as Ruff writes it, in a tuple's brackets, if it has them, which
+/// Ruff leaves out.
 fn code(expr: &Expr) -> String {
-    Generator::new(&Indentation::default(), LineEnding::Lf).expr(expr)
+    let code = Generator::new(&Indentation::default(), LineEnding::Lf).expr(expr);
+    match expr {
+        Expr::Tuple(tuple) if tuple.parenthesized && !tuple.is_empty() => format!("({code})"),
+        _ => code,
+    }
 }
 
 /// Turns each name in a type into the name on its own, and the code in a
@@ -458,48 +526,67 @@ fn sets_false(call: &ast::ExprCall, name: &str) -> bool {
     matches!(keyword(call, name), Some(Expr::BooleanLiteral(literal)) if !literal.value)
 }
 
-/// The names a module lists in `__all__`, if it lists them in a way the
-/// plugin can read.
+/// The names a module lists in `__all__`, with those it adds to it, as
+/// with `+=` or `append`, if it lists them in a way the plugin can read.
 fn dunder_all(body: &[Stmt]) -> Option<Vec<String>> {
     let mut all: Option<Vec<String>> = None;
-    for stmt in body {
-        let (target, value, extend) = match stmt {
+    for (stmt, _) in statements(body) {
+        // The list `stmt` sets or adds to, what with, and whether it adds.
+        let (target, elements, added) = match stmt {
             Stmt::Assign(assign) => match assign.targets.as_slice() {
-                [target] => (target, assign.value.as_ref(), false),
+                [target] => (target, elements(&assign.value), false),
                 _ => continue,
             },
             Stmt::AnnAssign(ast::StmtAnnAssign {
                 target,
                 value: Some(value),
                 ..
-            }) => (target.as_ref(), value.as_ref(), false),
+            }) => (target.as_ref(), elements(value), false),
             Stmt::AugAssign(assign) if assign.op == ast::Operator::Add => {
-                (assign.target.as_ref(), assign.value.as_ref(), true)
+                (assign.target.as_ref(), elements(&assign.value), true)
+            }
+            Stmt::Expr(ast::StmtExpr { value, .. }) => {
+                let Expr::Call(call) = value.as_ref() else {
+                    continue;
+                };
+                let (Expr::Attribute(method), [argument]) =
+                    (call.func.as_ref(), &*call.arguments.args)
+                else {
+                    continue;
+                };
+                let elements = match method.attr.as_str() {
+                    "append" => Some(std::slice::from_ref(argument)),
+                    "extend" => elements(argument),
+                    _ => continue,
+                };
+                (method.value.as_ref(), elements, true)
             }
             _ => continue,
         };
         if !matches!(target, Expr::Name(name) if name.id.as_str() == "__all__") {
             continue;
         }
-        let names = strings(value)?;
-        all = Some(match (extend, all.take()) {
-            (true, Some(mut all)) => {
-                all.extend(names);
-                all
-            }
-            _ => names,
-        });
+        match (added, elements.and_then(strings)) {
+            (false, names) => all = Some(names?),
+            (true, Some(names)) => all.get_or_insert_default().extend(names),
+            // What's added that can't be read is, as a rule, another module's.
+            (true, None) => {}
+        }
     }
     all
 }
 
-/// The strings in `expr`, a list or tuple of them.
-fn strings(expr: &Expr) -> Option<Vec<String>> {
-    let elements = match expr {
-        Expr::List(list) => &list.elts,
-        Expr::Tuple(tuple) => &tuple.elts,
-        _ => return None,
-    };
+/// What's in `expr`, if it's a list or a tuple.
+fn elements(expr: &Expr) -> Option<&[Expr]> {
+    match expr {
+        Expr::List(list) => Some(&list.elts),
+        Expr::Tuple(tuple) => Some(&tuple.elts),
+        _ => None,
+    }
+}
+
+/// The strings that `elements` are, if each is one.
+fn strings(elements: &[Expr]) -> Option<Vec<String>> {
     (elements.iter())
         .map(|element| match element {
             Expr::StringLiteral(string) => Some(string.value.to_str().to_string()),
@@ -641,6 +728,40 @@ def hidden():
     }
 
     #[test]
+    fn a_docstrings_type_is_as_its_written() {
+        let source = r#"
+def solve(start, order, shape, matrix):
+    """Solve it.
+
+    Parameters
+    ----------
+    start : array-like
+        Where to start.
+    order : {'C', 'F'}, optional
+        Its order.
+    shape : (int, int)
+        Its shape.
+    matrix : Optional[np.ndarray]
+        A matrix.
+    """
+"#;
+        let module = super::module("m", Kind::Module, source).unwrap();
+        let Section::Items { items, .. } = &module.members[0].docs[1] else {
+            panic!("no parameters");
+        };
+        let types: Vec<_> = items.iter().map(|item| item.ty.as_deref()).collect();
+        assert_eq!(
+            types,
+            [
+                Some("array-like"),
+                Some("{'C', 'F'}"),
+                Some("(int, int)"),
+                Some("Optional[ndarray]")
+            ]
+        );
+    }
+
+    #[test]
     fn a_dataclass_is_called_with_its_fields() {
         let problem = member(&module(), "Problem").clone();
         assert_eq!(problem.labels, ["dataclass"]);
@@ -760,6 +881,91 @@ def hidden():
         let source = "__all__ = [name for name in dir()]\n\ndef f():\n    \"\"\"F.\"\"\"\n";
         let module = super::module("m", Kind::Module, source).unwrap();
         assert_eq!(names(&module), ["f"]);
+    }
+
+    #[test]
+    fn what_an_if_or_a_try_defines_is_documented() {
+        let source = r#"
+try:
+    import numpy
+
+    def fast(x):
+        """Fast."""
+except ImportError:
+    def fast(x, slowly):
+        """Fast, without NumPy."""
+
+    def spare(x, slowly):
+        """A spare, without NumPy."""
+
+
+class Shape:
+    """A shape."""
+
+    if sys.version_info >= (3, 11):
+        def area(self):
+            """Its area."""
+    else:
+        def area(self, slowly):
+            """Its area, slowly."""
+
+
+def spare(x):
+    """A spare."""
+"#;
+        let module = super::module("m", Kind::Module, source).unwrap();
+        assert_eq!(names(&module), ["fast", "Shape", "spare"]);
+        let signature = |object: &Object, name| member(object, name).signature.clone();
+        assert_eq!(signature(&module, "fast").as_deref(), Some("fast(x)"));
+        assert_eq!(signature(&module, "spare").as_deref(), Some("spare(x)"));
+        let shape = member(&module, "Shape");
+        assert_eq!(signature(shape, "area").as_deref(), Some("area()"));
+    }
+
+    #[test]
+    fn a_tuple_keeps_its_brackets() {
+        let source = "def scale(\n    mean=(\n        0.5,\n        0.25,\n    ),\n) -> (int, str):\n    \"\"\"Scale it.\"\"\"\n";
+        let module = super::module("m", Kind::Module, source).unwrap();
+        assert_eq!(
+            module.members[0].signature.as_deref(),
+            Some("scale(mean=(0.5, 0.25)) -> (int, str)")
+        );
+    }
+
+    #[test]
+    fn what_a_module_adds_to_all_is_listed() {
+        let source = r#"
+__all__ = ["first"]
+__all__.append("second")
+__all__ += others.__all__
+
+if sys.platform == "win32":
+    __all__ += ["third"]
+
+    def third():
+        """Third."""
+else:
+    __all__.extend(["fourth"])
+
+    def fourth():
+        """Fourth."""
+
+
+def first():
+    """First."""
+
+
+def second():
+    """Second."""
+
+
+def unlisted():
+    """Not in `__all__`."""
+"#;
+        let module = super::module("m", Kind::Module, source).unwrap();
+        let mut listed = names(&module);
+        listed.sort_unstable();
+        assert_eq!(listed, ["first", "fourth", "second", "third"]);
     }
 
     #[test]

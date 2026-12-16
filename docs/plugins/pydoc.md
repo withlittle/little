@@ -83,7 +83,8 @@ Material for MkDocs' theme. It shows:
 - Tables of its parameters and attributes, and what it returns, yields,
   receives, raises, and warns of. A parameter's type is from its
   annotation, else its docstring, and its default is from its signature,
-  else it's *required*.
+  else it's *required*. A docstring's type is as it's written, like
+  `array-like` or `{'C', 'F'}`, with a name like `np.ndarray` as `ndarray`.
 - Its source, which a reader opens, under
   ``Source code in `mypackage/solvers/base.py` ``.
 
@@ -91,7 +92,11 @@ It documents a module's and a class's functions, classes, methods,
 properties, and attributes that have a docstring, or members that do,
 unless their names start with `_`.
 
-- Where a module has `__all__`, it documents only the names it lists.
+- Where a module has `__all__`, it documents only the names it lists, and
+  those it adds to it with `+=`, `append`, or `extend`.
+- It documents what an `if` or a `try` defines, like a function for one
+  platform. Where a name is defined more than once, it's the first with a
+  docstring, and an `else` or an `except` is read last.
 - It documents each object in the module it's defined in, not where it's
   imported, so one a package imports from a module whose name starts with
   `_` isn't documented.
