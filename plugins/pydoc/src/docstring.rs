@@ -621,14 +621,20 @@ fn sphinx_field(line: &str) -> Option<(&str, &str, &str)> {
 fn sphinx(lines: &[&str]) -> Vec<Section> {
     let mut prose = Vec::new();
     let mut fields: Vec<(&str, &str, Vec<&str>)> = Vec::new();
+    // Whether the fields go on: text that isn't indented ends them, as it
+    // ends docutils' field list, so what's indented after it is its own.
+    let mut open = false;
     for &line in lines {
         if let Some((field, argument, text)) = sphinx_field(line) {
             fields.push((field, argument, vec![text]));
+            open = true;
         } else if let Some((_, _, rest)) = fields.last_mut()
+            && open
             && (line.is_empty() || line.starts_with(' '))
         {
             rest.push(line.trim());
         } else {
+            open = false;
             prose.push(line);
         }
     }
@@ -1093,6 +1099,36 @@ mod tests {
         assert_eq!(
             parse(docstring),
             [text("Summary.\n\nNote:\nnot a section.")]
+        );
+    }
+
+    #[test]
+    fn text_after_sphinx_fields_isnt_a_fields() {
+        let docstring = "
+            Send a request.
+
+            :returns: The response,
+
+                in two paragraphs.
+            :rtype: Response
+
+            Usage::
+
+                send()
+            ";
+        assert_eq!(
+            parse(docstring),
+            [
+                text("Send a request.\n\nUsage::\n\n    send()"),
+                Section::Items {
+                    kind: Items::Returns,
+                    items: vec![listed(
+                        None,
+                        Some("Response"),
+                        "The response,\n\nin two paragraphs."
+                    )]
+                },
+            ]
         );
     }
 
