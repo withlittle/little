@@ -430,9 +430,14 @@ fn annotation(expr: &Expr) -> String {
     code(&expr)
 }
 
-/// `expr` as Ruff writes it.
+/// `expr` as Ruff writes it, in a tuple's brackets, if it has them, which
+/// Ruff leaves out.
 fn code(expr: &Expr) -> String {
-    Generator::new(&Indentation::default(), LineEnding::Lf).expr(expr)
+    let code = Generator::new(&Indentation::default(), LineEnding::Lf).expr(expr);
+    match expr {
+        Expr::Tuple(tuple) if tuple.parenthesized && !tuple.is_empty() => format!("({code})"),
+        _ => code,
+    }
 }
 
 /// Turns each name in a type into the name on its own, and the code in a
@@ -823,6 +828,16 @@ def solve(start, order, shape, matrix):
         let source = "__all__ = [name for name in dir()]\n\ndef f():\n    \"\"\"F.\"\"\"\n";
         let module = super::module("m", Kind::Module, source).unwrap();
         assert_eq!(names(&module), ["f"]);
+    }
+
+    #[test]
+    fn a_tuple_keeps_its_brackets() {
+        let source = "def scale(\n    mean=(\n        0.5,\n        0.25,\n    ),\n) -> (int, str):\n    \"\"\"Scale it.\"\"\"\n";
+        let module = super::module("m", Kind::Module, source).unwrap();
+        assert_eq!(
+            module.members[0].signature.as_deref(),
+            Some("scale(mean=(0.5, 0.25)) -> (int, str)")
+        );
     }
 
     #[test]
