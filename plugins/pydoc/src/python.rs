@@ -475,7 +475,8 @@ fn code(expr: &Expr) -> String {
 }
 
 /// Turns each name in a type into the name on its own, and the code in a
-/// string into code, but in `Literal[...]`.
+/// string into code, but in `Literal[...]`, or after the type in
+/// `Annotated[...]`.
 struct Shorten;
 
 impl Transformer for Shorten {
@@ -497,6 +498,16 @@ impl Transformer for Shorten {
             }
             Expr::Subscript(subscript) if last_name(&subscript.value) == Some("Literal") => {
                 self.visit_expr(&mut subscript.value);
+            }
+            // Only the first of its arguments is a type: a string after it
+            // is a string.
+            Expr::Subscript(subscript) if last_name(&subscript.value) == Some("Annotated") => {
+                self.visit_expr(&mut subscript.value);
+                if let Expr::Tuple(arguments) = &mut *subscript.slice
+                    && let Some(ty) = arguments.elts.first_mut()
+                {
+                    self.visit_expr(ty);
+                }
             }
             _ => walk_expr(self, expr),
         }
@@ -725,6 +736,16 @@ def hidden():
         assert_eq!(limit.signature.as_deref(), Some("LIMIT: int = 10"));
         assert_eq!(limit.returns.as_deref(), Some("int"));
         assert!(limit.is_documented());
+    }
+
+    #[test]
+    fn only_the_type_in_annotated_is_read_as_a_type() {
+        let source = r#"typing.Annotated["np.ndarray", "metres", Field(alias="m")]"#;
+        let expr = parse_expression(source).unwrap().into_expr();
+        assert_eq!(
+            annotation(&expr),
+            r#"Annotated[ndarray, "metres", Field(alias="m")]"#
+        );
     }
 
     #[test]
