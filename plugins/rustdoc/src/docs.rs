@@ -82,8 +82,7 @@ pub fn render(text: &str, resolve: &Resolve) -> Vec<Section> {
 }
 
 /// `text` with each Rust code block in `rust`, and without the lines it
-/// hides, as rustdoc reads it: a block is Rust if it has no language, or
-/// only rustdoc's words for how it's tested, like `no_run`.
+/// hides, as rustdoc reads it.
 fn fences(text: &str) -> String {
     let mut out = Vec::new();
     // The fence of the code block the line is in, and whether it's Rust.
@@ -136,23 +135,32 @@ fn closing(line: &str, fence: &str) -> bool {
     line.len() - rest.len() <= 3 && length >= fence.len() && rest[length..].trim().is_empty()
 }
 
-/// Whether rustdoc reads a code block whose info string is `info` as Rust.
+/// Whether rustdoc reads a code block whose info string is `info` as Rust:
+/// one with no word rustdoc doesn't know, or with `rust`, or with one of
+/// its words for how a block is tested, like `no_run`, before any other.
 fn is_rust(info: &str) -> bool {
-    let mut words = info.split([',', ' ', '\t']).filter(|word| !word.is_empty());
-    words.all(|word| {
-        let tested = matches!(
-            word,
-            "rust"
-                | "ignore"
-                | "no_run"
-                | "should_panic"
-                | "compile_fail"
-                | "test_harness"
-                | "standalone_crate"
-                | "allow_fail"
-        );
-        tested || word.starts_with("edition") || word.starts_with("ignore-")
-    })
+    // What rustdoc's `LangString::parse` keeps, word by word.
+    let (mut rust, mut other, mut custom) = (false, false, false);
+    for word in info.split([',', ' ', '\t']) {
+        match word {
+            "" => {}
+            "rust" => rust = true,
+            "custom" => custom = true,
+            "should_panic" | "no_run" | "ignore" => rust = !other,
+            _ if word.starts_with("ignore-") => rust = !other,
+            "test_harness" | "compile_fail" | "standalone_crate" => rust |= !other,
+            _ if word.starts_with("edition") => {}
+            // An error code, like `E0308`, which nightly's rustdoc reads, as
+            // docs.rs does.
+            _ if (word.strip_prefix('E'))
+                .is_some_and(|code| code.len() == 4 && code.parse::<u32>().is_ok()) =>
+            {
+                rust |= !other;
+            }
+            _ => other = true,
+        }
+    }
+    !custom && (!other || rust)
 }
 
 /// `line` of a Rust code block as rustdoc shows it, or none if it's hidden,
@@ -432,7 +440,36 @@ mod tests {
             "Use it:\n\n```rust\nlet y = Y;\n# not hidden\n#[attr]\n```\n\n\
              ```rust\nrun();\n```\n\n~~~text\n# shown\n~~~"
         );
-        assert!(is_rust("rust,ignore") && is_rust("ignore-wasm32") && !is_rust("sh"));
+    }
+
+    #[test]
+    fn a_code_block_is_rust_as_rustdoc_has_it() {
+        let rust = [
+            "",
+            "rust,ignore",
+            "ignore-wasm32",
+            "edition2021",
+            "compile_fail,E0308",
+            "E0308,compile_fail",
+            "rust,x",
+            "x,rust",
+        ];
+        for info in rust {
+            assert!(is_rust(info), "{info}");
+        }
+        for info in [
+            "sh",
+            "text,no_run",
+            "x,compile_fail",
+            "rust,custom",
+            "Eabcd",
+        ] {
+            assert!(!is_rust(info), "{info}");
+        }
+        assert_eq!(
+            fences("```compile_fail,E0308\n# use x::f;\nlet x: u32 = f(1);\n```"),
+            "```rust\nlet x: u32 = f(1);\n```"
+        );
     }
 
     #[test]
