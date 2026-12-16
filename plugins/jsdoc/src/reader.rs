@@ -563,7 +563,7 @@ impl<'a> Builder<'a> {
                 for property in object
                     .properties
                     .iter()
-                    .filter(|property| !property.computed)
+                    .filter(|property| !property.key.is_computed())
                 {
                     let name = property.key.static_name();
                     let (Some(name), Some(local)) = (name, property.value.get_identifier_name())
@@ -677,7 +677,11 @@ impl<'a> Builder<'a> {
             let ObjectPropertyKind::ObjectProperty(property) = property else {
                 continue;
             };
-            if let Some(key) = property.key.static_name().filter(|_| !property.computed) {
+            if let Some(key) = property
+                .key
+                .static_name()
+                .filter(|_| !property.key.is_computed())
+            {
                 self.property(&key.display().to_string(), &property.value, property.span);
             }
         }

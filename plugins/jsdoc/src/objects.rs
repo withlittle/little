@@ -421,7 +421,7 @@ impl Reader<'_> {
             match element {
                 ClassElement::MethodDefinition(method) => {
                     let constructor = method.kind == MethodDefinitionKind::Constructor;
-                    let name = key(self.text, &method.key, method.computed);
+                    let name = key(self.text, &method.key);
                     let Some(name) =
                         name.filter(|_| !constructor && !private(method.accessibility))
                     else {
@@ -438,7 +438,7 @@ impl Reader<'_> {
                     }
                 }
                 ClassElement::PropertyDefinition(property) => {
-                    let name = key(self.text, &property.key, property.computed);
+                    let name = key(self.text, &property.key);
                     let Some(name) = name.filter(|_| !private(property.accessibility)) else {
                         continue;
                     };
@@ -487,7 +487,7 @@ impl Reader<'_> {
                     members.push(object);
                 }
                 ClassElement::AccessorProperty(property) => {
-                    let name = key(self.text, &property.key, property.computed);
+                    let name = key(self.text, &property.key);
                     let Some(name) = name.filter(|_| !private(property.accessibility)) else {
                         continue;
                     };
@@ -655,7 +655,7 @@ impl Reader<'_> {
         for signature in signatures {
             match signature {
                 TSSignature::TSPropertySignature(property) => {
-                    let name = key(self.text, &property.key, property.computed);
+                    let name = key(self.text, &property.key);
                     let comment = self.documented(&[property.span.start]);
                     let (Some(name), Some(comment)) = (name, comment) else {
                         continue;
@@ -666,7 +666,7 @@ impl Reader<'_> {
                     members.push(self.field(&name, annotated, None, optional, &modifiers, comment));
                 }
                 TSSignature::TSMethodSignature(method) => {
-                    let Some(name) = key(self.text, &method.key, method.computed) else {
+                    let Some(name) = key(self.text, &method.key) else {
                         continue;
                     };
                     let group = (name, method.kind != TSMethodSignatureKind::Method);
@@ -743,7 +743,7 @@ impl Reader<'_> {
             let TSSignature::TSPropertySignature(property) = member else {
                 return None;
             };
-            let name = key(self.text, &property.key, property.computed)?;
+            let name = key(self.text, &property.key)?;
             let comment = self.comment(&[property.span.start]);
             if comment.is_some_and(Comment::is_hidden) {
                 return None;

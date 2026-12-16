@@ -187,13 +187,13 @@ pub fn literal(text: &str, expression: &Expression) -> Option<String> {
 }
 
 /// The name of a property or method with `key`, as its heading shows it,
-/// like `size`, or `[Symbol.iterator]`, if `computed`; none for a private
+/// like `size`, or `[Symbol.iterator]` if it's computed; none for a private
 /// one, like `#size`.
-pub fn key(text: &str, key: &PropertyKey, computed: bool) -> Option<String> {
+pub fn key(text: &str, key: &PropertyKey) -> Option<String> {
     if key.is_private_identifier() {
         return None;
     }
-    match (computed, key.static_name()) {
+    match (key.is_computed(), key.static_name()) {
         (false, Some(name)) => Some(name.display().to_string()),
         _ => Some(format!("[{}]", written(text, key.span()))),
     }
