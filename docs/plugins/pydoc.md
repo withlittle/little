@@ -83,7 +83,8 @@ Material for MkDocs' theme. It shows:
 - Tables of its parameters and attributes, and what it returns, yields,
   receives, raises, and warns of. A parameter's type is from its
   annotation, else its docstring, and its default is from its signature,
-  else it's *required*.
+  else it's *required*. A docstring's type is as it's written, like
+  `array-like` or `{'C', 'F'}`, with a name like `np.ndarray` as `ndarray`.
 - Its source, which a reader opens, under
   ``Source code in `mypackage/solvers/base.py` ``.
 

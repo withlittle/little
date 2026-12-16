@@ -1,12 +1,13 @@
 //! Python's modules, read with Ruff's parser into what they document.
 
 use little_api_reference::text;
+use ruff_python_ast::visitor::source_order::{self, SourceOrderVisitor};
 use ruff_python_ast::visitor::transformer::{Transformer, walk_expr};
 use ruff_python_ast::{self as ast, Expr, Stmt};
 use ruff_python_codegen::{Generator, Indentation};
 use ruff_python_parser::{parse_expression, parse_module};
 use ruff_source_file::LineEnding;
-use ruff_text_size::Ranged;
+use ruff_text_size::{Ranged, TextRange};
 
 use crate::docstring;
 use crate::model::{Kind, Object, Parameter, Section};
@@ -35,8 +36,8 @@ pub fn module(name: &str, kind: Kind, source: &str) -> Result<Object, String> {
     Ok(module)
 }
 
-/// The sections of `docstring`, with the types it gives by their names, as
-/// annotations are.
+/// The sections of `docstring`, with each name in the types it gives on
+/// its own, as an annotation's are.
 fn parse_docs(docstring: &str) -> Vec<Section> {
     let mut sections = docstring::parse(docstring);
     for section in &mut sections {
@@ -44,12 +45,40 @@ fn parse_docs(docstring: &str) -> Vec<Section> {
             continue;
         };
         for ty in items.iter_mut().filter_map(|item| item.ty.as_mut()) {
-            if let Ok(parsed) = parse_expression(ty) {
-                *ty = annotation(parsed.expr());
-            }
+            *ty = named(ty);
         }
     }
     sections
+}
+
+/// `ty`, a type as a docstring writes it, with each name in it on its own,
+/// like `ndarray` for `np.ndarray`, if it reads as Python. The rest is as
+/// it's written, as a type like `array-like` isn't the code it reads as.
+fn named(ty: &str) -> String {
+    let Ok(parsed) = parse_expression(ty) else {
+        return ty.to_string();
+    };
+    let mut dotted = Dotted(Vec::new());
+    dotted.visit_expr(parsed.expr());
+    let mut named = ty.to_string();
+    // The last first, so that those before it stay where they are.
+    for (range, name) in dotted.0.into_iter().rev() {
+        named.replace_range(range.to_std_range(), name);
+    }
+    named
+}
+
+/// The names with dots in an expression, in order: where each is, and its
+/// last part.
+struct Dotted<'a>(Vec<(TextRange, &'a str)>);
+
+impl<'a> SourceOrderVisitor<'a> for Dotted<'a> {
+    fn visit_expr(&mut self, expr: &'a Expr) {
+        match expr {
+            Expr::Attribute(attribute) => self.0.push((attribute.range, attribute.attr.as_str())),
+            _ => source_order::walk_expr(self, expr),
+        }
+    }
 }
 
 /// Reads what a module's code defines.
@@ -638,6 +667,40 @@ def hidden():
         assert_eq!(limit.signature.as_deref(), Some("LIMIT: int = 10"));
         assert_eq!(limit.returns.as_deref(), Some("int"));
         assert!(limit.is_documented());
+    }
+
+    #[test]
+    fn a_docstrings_type_is_as_its_written() {
+        let source = r#"
+def solve(start, order, shape, matrix):
+    """Solve it.
+
+    Parameters
+    ----------
+    start : array-like
+        Where to start.
+    order : {'C', 'F'}, optional
+        Its order.
+    shape : (int, int)
+        Its shape.
+    matrix : Optional[np.ndarray]
+        A matrix.
+    """
+"#;
+        let module = super::module("m", Kind::Module, source).unwrap();
+        let Section::Items { items, .. } = &module.members[0].docs[1] else {
+            panic!("no parameters");
+        };
+        let types: Vec<_> = items.iter().map(|item| item.ty.as_deref()).collect();
+        assert_eq!(
+            types,
+            [
+                Some("array-like"),
+                Some("{'C', 'F'}"),
+                Some("(int, int)"),
+                Some("Optional[ndarray]")
+            ]
+        );
     }
 
     #[test]
