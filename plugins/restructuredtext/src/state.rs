@@ -251,7 +251,8 @@ impl State {
 
     /// Give the target `index` the name `name`, as docutils does: an
     /// explicit name wins over an implicit one, and two of the same kind
-    /// lead nowhere, but for explicit ones to the same URL.
+    /// lead nowhere. Two that are written to lead to the same URL, or the
+    /// same name, are one target, the first, of whichever kinds they are.
     fn name(&mut self, name: &str, index: usize, explicit: bool, line: usize) {
         let Some(old) = self.names.get(name).copied() else {
             let new = Name {
@@ -265,17 +266,17 @@ impl State {
             target: old.target,
             explicit: old.explicit || explicit,
         };
-        if explicit && old.explicit {
-            let same = old.target.is_some_and(|old| {
-                matches!(
-                    (&self.targets[old].dest, &self.targets[index].dest),
-                    (Dest::Url(a), Dest::Url(b)) if a == b
-                )
-            });
-            if !same {
-                new.target = None;
-                self.warn(line, format!("duplicate explicit target name: \"{name}\""));
-            }
+        let same = old.target.is_some_and(|old| {
+            matches!(
+                (&self.targets[old].dest, &self.targets[index].dest),
+                (Dest::Url(a), Dest::Url(b)) | (Dest::Name(a), Dest::Name(b)) if a == b
+            )
+        });
+        if same {
+            // The first of them stays the target.
+        } else if explicit && old.explicit {
+            new.target = None;
+            self.warn(line, format!("duplicate explicit target name: \"{name}\""));
         } else if explicit {
             new.target = Some(index);
         } else if !old.explicit {
