@@ -626,6 +626,16 @@ fn lists_are_tight_unless_an_item_needs_a_blank_line() {
 }
 
 #[test]
+fn empty_items_in_items_stay_lists() {
+    let nest = |item| list(None, vec![vec![item]]);
+    let three = nest(nest(list(None, vec![vec![]])));
+    let expected = "<ul>\n<li>\n<ul>\n<li>\n<ul>\n<li></li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n";
+    assert_eq!(html(vec![three.clone()], &Settings::default()), expected);
+    let four = html(vec![nest(three)], &Settings::default());
+    assert_eq!(four.matches("<ul>").count(), 4, "{four}");
+}
+
+#[test]
 fn tasks_are_checkboxes_where_task_lists_are_on() {
     let items = vec![
         task(false, vec![plain("a")]),
