@@ -186,10 +186,16 @@ mod tests {
         let (_, kept) = index(&pages, None).unwrap();
 
         // A page changes, and only it is read again.
+        let first = pages;
         let pages = [page("/", "<p>Home</p>"), page("/guide", "<p>Second</p>")];
         let (after, kept) = index(&pages, Some(kept)).unwrap();
         assert_eq!(files(after), files(index(&pages, None).unwrap().0));
         assert_eq!(kept.pages.len(), 2);
+        // Kept as if it had read `/guide` as it is now, it isn't read again,
+        // and the files still have the page as it was.
+        let (before, mut stale) = index(&first, None).unwrap();
+        stale.pages = index(&pages, None).unwrap().1.pages;
+        assert_eq!(files(index(&pages, Some(stale)).unwrap().0), files(before));
 
         // A page comes, or goes, and they're all read again.
         let more = [

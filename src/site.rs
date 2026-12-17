@@ -7952,6 +7952,30 @@ mod tests {
     }
 
     #[test]
+    fn a_rebuild_takes_what_the_last_build_kept() {
+        let config = format!("{IN_THEME}  search:\n    enabled: true\n");
+        let (_tmp, site) = scratch(&[
+            ("little.yml", &config),
+            ("docs/README.md", "# Home\n\nFirst.\n"),
+            ("theme/_templates/default.html", "{{ page.content | safe }}"),
+        ]);
+        let mut built = build(&site).unwrap();
+        assert_eq!(built.indexes.lock().unwrap().len(), 1);
+        // A page's kept parse is its own, not parsed again: changed here, the
+        // change shows.
+        let mut parsed = (*built.parsed).clone();
+        for rendered in parsed.values_mut() {
+            rendered.html = rendered.html.replace("First.", "Kept.");
+        }
+        built.parsed = Arc::new(parsed);
+        rebuild(&site, &built).unwrap();
+        let home = fs::read_to_string(site.join("dist/index.html")).unwrap();
+        assert!(home.contains("Kept."), "{home}");
+        // Search's index too, to read only the pages that differ.
+        assert!(built.indexes.lock().unwrap().is_empty());
+    }
+
+    #[test]
     fn static_files_cannot_take_the_place_of_pages() {
         let (_tmp, site) = scratch(&[
             ("little.yml", IN_THEME),
