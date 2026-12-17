@@ -248,6 +248,14 @@ mod tests {
         assert_eq!(first.unrendered_diagrams, []);
         assert_eq!(first.html.matches("<svg id=\"mermaid-").count(), 3);
         assert_eq!(render(md).html, first.html);
+
+        // A gantt chart's today is the build's, not the machine's, so one
+        // drawn as of a day later differs.
+        let gantt =
+            "gantt\n  dateFormat YYYY-MM-DD\n  section Build\n  Draw :a1, 2025-12-01, 60d\n";
+        let at = |now| svg(&renderer_at(now, &json!({})), gantt, "g".into()).unwrap();
+        let new_year = OffsetDateTime::from_unix_timestamp(1_767_225_600).unwrap();
+        assert_ne!(at(new_year), at(new_year + time::Duration::DAY));
     }
 
     /// little's defaults, drawing diagrams with Mermaid's `config`.
