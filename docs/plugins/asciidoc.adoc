@@ -110,7 +110,7 @@ An admonition's title, `+.Title+`, is its alert's.
 |HTML's `<video>` and `<audio>`, or YouTube's or Vimeo's player
 |===
 
-A block's title, `+.Title+`, is a paragraph in italics above it, numbered as Asciidoctor numbers it, like this table's.
+A block's title, `+.Title+` or `+[title="Title"]+`, is a paragraph in italics above it, numbered as Asciidoctor numbers it, like this table's.
 
 == Tables
 
