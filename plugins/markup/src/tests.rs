@@ -481,6 +481,7 @@ fn decoded(text: &str) -> String {
 fn heading(level: u8, content: Vec<Inline>, ids: &[&str]) -> Block {
     Block::Heading {
         level,
+        number: String::new(),
         content,
         ids: ids.iter().map(|id| id.to_string()).collect(),
     }

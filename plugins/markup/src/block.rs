@@ -176,10 +176,12 @@ impl<'a> Writer<'a> {
                 text: self.inlines(inlines, Context::Paragraph),
                 shape: Shape::Paragraph,
             },
+            // Its number is in its content by now.
             Block::Heading {
                 level,
                 content,
                 ids,
+                ..
             } => Chunk::other(self.heading(block, *level, content, ids)),
             Block::Code { language, text } => Chunk::other(fence(language, text)),
             Block::Math(tex) => {

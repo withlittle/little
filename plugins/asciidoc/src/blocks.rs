@@ -129,21 +129,20 @@ impl Reader<'_> {
     fn section<'b>(&mut self, section: &'b SectionBlock<'b>, out: &mut Vec<Block>) {
         let source = section.section_title_source();
         let line = self.line(source);
-        let mut content = self.title(source, line, section.section_title());
+        let content = self.title(source, line, section.section_title());
         // An appendix's caption, like `Appendix A: `, or the section's
-        // number, where `:sectnums:` is set.
+        // number, where `:sectnums:` is set, which a link to it leaves out,
+        // as Asciidoctor's does.
         let number = match (section.caption(), section.section_number()) {
-            (Some(caption), _) => Some(text::plain(caption)),
+            (Some(caption), _) => text::plain(caption),
             (None, Some(number)) if section.section_type() != SectionType::Discrete => {
-                Some(format!("{number}. "))
+                format!("{number}. ")
             }
-            _ => None,
+            _ => String::new(),
         };
-        if let Some(number) = number {
-            content.insert(0, Inline::Text(number));
-        }
         out.push(Block::Heading {
             level: u8::try_from(section.level() + 1).unwrap_or(u8::MAX),
+            number,
             content,
             ids: section.id().map(str::to_string).into_iter().collect(),
         });

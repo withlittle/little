@@ -206,8 +206,15 @@ fn keeps_a_sections_ids() {
 #[test]
 fn numbers_sections_and_appendices() {
     let source = ":sectnums:\n\n== One\n\n=== One and a half\n\n[discrete]\n== Aside\n\n\
-                  == Two\n\n[appendix]\n== Extra\n";
+                  == Two\n\nSee <<_one_and_a_half>> and <<_extra>>.\n\n[appendix]\n== Extra\n";
     let text = md(source);
+    // A link to a section shows its title alone, as Asciidoctor's does.
+    assert!(
+        text.contains(
+            "See [One and a half](<#11-one-and-a-half>) and [Extra](<#appendix-a-extra>).\n"
+        ),
+        "{text}"
+    );
     assert!(text.contains("## <a id=\"_one\"></a>1. One\n"), "{text}");
     assert!(
         text.contains("### <a id=\"_one_and_a_half\"></a>1.1. One and a half\n"),

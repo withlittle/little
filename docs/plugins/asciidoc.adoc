@@ -35,7 +35,7 @@ With `+:experimental:+` in the header, as in Asciidoctor, a key, `+kbd:[Ctrl+C]+
 == Sections and links
 
 A section's title, `+== Title+`, is a heading with as many `#` as it has `=`, from `##` to `######`.
-With `+:sectnums:+`, its title has its number, as Asciidoctor numbers it.
+With `+:sectnums:+`, its heading has its number, as Asciidoctor numbers it.
 Its id leads to it too: the one Asciidoctor works out from its title, like `+_the_header+`, or one you give it, with `+[#id]+` or `+[[id]]+`.
 
 A cross-reference, like `+<<_the_header>>+` or `+xref:_the_header[]+`, leads to the id on this page, and shows its section's title, as <<_the_header>> does.

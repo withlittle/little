@@ -94,13 +94,19 @@ impl<'a> Normalizer<'a> {
             }
             Block::Heading {
                 level,
-                content,
+                number,
+                mut content,
                 ids,
-            } => out.push(Block::Heading {
-                level: level.clamp(1, 6),
-                content: self.inlines(content),
-                ids,
-            }),
+            } => {
+                // Links have the text they're given from it by now.
+                content.insert(0, Inline::Text(number));
+                out.push(Block::Heading {
+                    level: level.clamp(1, 6),
+                    number: String::new(),
+                    content: self.inlines(content),
+                    ids,
+                });
+            }
             Block::Quote {
                 blocks,
                 attribution,
@@ -617,7 +623,14 @@ fn flatten(cell: Cell) -> (Vec<Inline>, bool) {
 fn lines_of(block: Block, lines: &mut Vec<Vec<Inline>>) {
     match block {
         Block::Paragraph(inlines) => lines.push(inlines),
-        Block::Heading { content, .. } => lines.push(vec![Inline::Styled(Kind::Strong, content)]),
+        Block::Heading {
+            number,
+            mut content,
+            ..
+        } => {
+            content.insert(0, Inline::Text(number));
+            lines.push(vec![Inline::Styled(Kind::Strong, content)]);
+        }
         Block::Code { text, .. } => {
             lines.extend(
                 text.lines()

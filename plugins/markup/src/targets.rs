@@ -8,8 +8,8 @@ use crate::settings::Settings;
 use crate::slug::slug;
 use std::collections::{HashMap, HashSet};
 
-/// Gives each link with no text that of the heading it leads to, else its
-/// target, as the format would show it.
+/// Gives each link with no text that of the heading it leads to, without
+/// its number, else its target, as the format would show it.
 pub(crate) fn fill_links(document: &mut Document) {
     let mut by_text: HashMap<String, Vec<Inline>> = HashMap::new();
     let mut by_id: HashMap<String, Vec<Inline>> = HashMap::new();

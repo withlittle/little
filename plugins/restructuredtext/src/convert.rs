@@ -49,6 +49,7 @@ pub(crate) fn document(rest: &str, frontmatter: &str, clock: Clock) -> (Document
         let content = resolver.inlines(title);
         blocks.push(Block::Heading {
             level: 1,
+            number: String::new(),
             content,
             ids,
         });
