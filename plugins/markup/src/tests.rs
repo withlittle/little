@@ -364,6 +364,14 @@ fn inlines_read_back_as_they_were() {
             "<img src=\"a%20b.png\" alt=\"x *y* ]\" />",
         ),
         (
+            vec![Image {
+                url: "x.png".into(),
+                alt: "^ caret key".into(),
+                title: String::new(),
+            }],
+            "<img src=\"x.png\" alt=\"^ caret key\" />",
+        ),
+        (
             vec![Html {
                 html: "<kbd>K</kbd>".into(),
                 line: None,
