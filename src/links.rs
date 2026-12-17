@@ -1406,13 +1406,14 @@ mod tests {
         use crate::git::tests::{commit_all, git_in, init};
         // A link to another site from a version from a ref isn't checked, as
         // the ref can't be fixed, but one within the site is, even to the
-        // site's own `url`.
+        // site's own `url`. lychee leaves out example domains itself, so the
+        // other site is a real one, at a page that isn't there.
         let (_tmp, site) = scratch(&[
             BARE_THEME[1],
             (".gitignore", "dist/\n"),
             (
                 "docs/README.md",
-                "[Elsewhere](https://example.invalid/) [Gone](gone.md) \
+                "[Elsewhere](https://github.com/withlittle/no-such-repo) [Gone](gone.md) \
                      [Missing](https://example.com/proj/1.4/missing)\n",
             ),
         ]);
