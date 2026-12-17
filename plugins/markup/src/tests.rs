@@ -841,6 +841,29 @@ fn tables_are_gfms_with_a_line_in_each_cell() {
         [flattened, "wrote tables as lists, as `tables` is off"]
     );
 
+    // A cell reads `\|` as `|`, even in code or math.
+    let row = |inline| vec![vec![para(vec![inline])]];
+    let table = Block::Table(Table {
+        rows: vec![
+            row(Inline::Code("a\\|b".into())),
+            row(Inline::Math("\\|x\\|_2 \\\\|".into())),
+        ],
+        ..Table::default()
+    });
+    let rendered = html(vec![table.clone()], &Settings::default());
+    assert!(
+        rendered.contains("<td><code>a\\|b</code></td>"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains(">\\Vert x\\Vert _2 \\\\|</code>"),
+        "{rendered}"
+    );
+    let (_, warnings) = markdown(vec![table], &settings);
+    let lost = "wrote `\\|` in code in a table as `\\\\|`, as Markdown's tables can't hold it, \
+                and `raw_html` is off";
+    assert_eq!(warnings, [lost]);
+
     // Markdown's tables need a row of headers, which the theme hides.
     let table = Block::Table(Table {
         rows: vec![vec![cell("a")]],
