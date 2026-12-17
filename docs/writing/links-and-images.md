@@ -46,7 +46,9 @@ A link to a page's file leads to the page: `usage.md#options` leads to
 too, with the image each page's
 [link preview](../getting-started/publishing.md#link-previews) shows, and
 warns of each broken one: a page, file, or `#fragment` that isn't there, in
-the site or on another.
+the site or on another. A link within the site must match its file's name
+exactly, case included: one to `Install.md` is broken if the file is
+`install.md`, even on macOS and Windows, which would find it.
 
 ```text
 $ little build

@@ -148,10 +148,10 @@ little builds a page at each URL in `from`, which sends its reader on to
   one, or another site's address. In the site, it leads to a page or a
   file.
 - `from` is a list, even of one URL. Each is from the root of the site,
-  where there's no page now. `/news` and `/news/` are the same URL, and
-  neither covers the URLs under it, as [a folder's](#a-folder-youve-renamed)
-  does. One that ends in `.html`, as another
-  tool's pages may have, is built at that file's path.
+  where there's no page now, in any letter case. `/news` and `/news/` are
+  the same URL, and neither covers the URLs under it, as
+  [a folder's](#a-folder-youve-renamed) does. One that ends in `.html`, as
+  another tool's pages may have, is built at that file's path.
 
 On a site with [versions](versions.md), each URL is from the root of each
 version. A version has a redirect if it has the page it leads to, and no
