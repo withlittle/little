@@ -94,13 +94,19 @@ impl<'a> Normalizer<'a> {
             }
             Block::Heading {
                 level,
-                content,
+                number,
+                mut content,
                 ids,
-            } => out.push(Block::Heading {
-                level: level.clamp(1, 6),
-                content: self.inlines(content),
-                ids,
-            }),
+            } => {
+                // Links have the text they're given from it by now.
+                content.insert(0, Inline::Text(number));
+                out.push(Block::Heading {
+                    level: level.clamp(1, 6),
+                    number: String::new(),
+                    content: self.inlines(content),
+                    ids,
+                });
+            }
             Block::Quote {
                 blocks,
                 attribution,
@@ -309,10 +315,20 @@ impl<'a> Normalizer<'a> {
                     push(out, Inline::Code(code));
                 }
             }
+            Inline::Math(tex) if tex.trim().is_empty() => {}
+            Inline::Math(tex) if settings.math && !tex.contains('`') => {
+                push(out, Inline::Math(tex))
+            }
             Inline::Math(tex) => {
-                if !tex.trim().is_empty() {
-                    push(out, Inline::Math(tex));
-                }
+                let message = if settings.math {
+                    "wrote a formula with a backtick as code, as Markdown can't hold it"
+                } else {
+                    "wrote formulas as code, as `math` is off"
+                };
+                self.warnings.push(None, message);
+                // Here, not as it's written, so it joins the code beside it,
+                // which Markdown would read as one with it.
+                push(out, Inline::Code(tex.trim().to_string()));
             }
             Inline::Footnote(label) => {
                 if !settings.footnotes {
@@ -607,7 +623,14 @@ fn flatten(cell: Cell) -> (Vec<Inline>, bool) {
 fn lines_of(block: Block, lines: &mut Vec<Vec<Inline>>) {
     match block {
         Block::Paragraph(inlines) => lines.push(inlines),
-        Block::Heading { content, .. } => lines.push(vec![Inline::Styled(Kind::Strong, content)]),
+        Block::Heading {
+            number,
+            mut content,
+            ..
+        } => {
+            content.insert(0, Inline::Text(number));
+            lines.push(vec![Inline::Styled(Kind::Strong, content)]);
+        }
         Block::Code { text, .. } => {
             lines.extend(
                 text.lines()

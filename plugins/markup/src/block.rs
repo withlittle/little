@@ -176,10 +176,12 @@ impl<'a> Writer<'a> {
                 text: self.inlines(inlines, Context::Paragraph),
                 shape: Shape::Paragraph,
             },
+            // Its number is in its content by now.
             Block::Heading {
                 level,
                 content,
                 ids,
+                ..
             } => Chunk::other(self.heading(block, *level, content, ids)),
             Block::Code { language, text } => Chunk::other(fence(language, text)),
             Block::Math(tex) => {
@@ -330,12 +332,14 @@ impl<'a> Writer<'a> {
                 }
             };
             let body: Vec<&str> = chunks.iter().map(|chunk| chunk.text.as_str()).collect();
+            let mut body = body.join(separator);
+            // Three `-` on a line are a thematic break, so the third starts the
+            // next line, as comrak writes it.
+            if marker == "-" && body.lines().next() == Some("- -") {
+                body = body.replacen("- ", "-\n  ", 1);
+            }
             let indent = " ".repeat(marker.len() + 1);
-            texts.push(prefix(
-                &body.join(separator),
-                &format!("{marker} "),
-                &indent,
-            ));
+            texts.push(prefix(&body, &format!("{marker} "), &indent));
         }
         Chunk {
             text: texts.join(separator),

@@ -129,21 +129,20 @@ impl Reader<'_> {
     fn section<'b>(&mut self, section: &'b SectionBlock<'b>, out: &mut Vec<Block>) {
         let source = section.section_title_source();
         let line = self.line(source);
-        let mut content = self.title(source, line, section.section_title());
+        let content = self.title(source, line, section.section_title());
         // An appendix's caption, like `Appendix A: `, or the section's
-        // number, where `:sectnums:` is set.
+        // number, where `:sectnums:` is set, which a link to it leaves out,
+        // as Asciidoctor's does.
         let number = match (section.caption(), section.section_number()) {
-            (Some(caption), _) => Some(text::plain(caption)),
+            (Some(caption), _) => text::plain(caption),
             (None, Some(number)) if section.section_type() != SectionType::Discrete => {
-                Some(format!("{number}. "))
+                format!("{number}. ")
             }
-            _ => None,
+            _ => String::new(),
         };
-        if let Some(number) = number {
-            content.insert(0, Inline::Text(number));
-        }
         out.push(Block::Heading {
             level: u8::try_from(section.level() + 1).unwrap_or(u8::MAX),
+            number,
             content,
             ids: section.id().map(str::to_string).into_iter().collect(),
         });
@@ -426,7 +425,7 @@ fn macro_title<'b>(node: &'b Node<'b>) -> Option<&'b str> {
 }
 
 /// A verse's `inlines`, as paragraphs, one after each blank line, with a
-/// line break at the end of each line.
+/// line break at the end of each line, and each line's indentation.
 fn verse(inlines: Vec<Inline>) -> Vec<Block> {
     let mut paragraphs = Vec::new();
     let mut paragraph = Vec::new();
@@ -450,8 +449,14 @@ fn verse(inlines: Vec<Inline>) -> Vec<Block> {
             if index > 0 {
                 ends += 1;
             }
+            // Markdown trims a line's indentation, but not as no-break spaces.
+            let text = line.trim_start_matches([' ', '\t']);
+            let line = match index > 0 || paragraph.is_empty() {
+                true => "\u{a0}".repeat(line.len() - text.len()) + text,
+                false => line.to_string(),
+            };
             if !line.is_empty() {
-                add(Inline::Text(line.to_string()), &mut ends, &mut paragraph);
+                add(Inline::Text(line), &mut ends, &mut paragraph);
             }
         }
     }

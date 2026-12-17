@@ -162,8 +162,8 @@ impl Writer<'_> {
         let context = state.context;
         match inline {
             Inline::Text(text) => escape(out, text, context, self.settings),
-            Inline::Code(code) => code_span(out, &lines_as_spaces(code), context),
-            Inline::Math(tex) => self.math(out, tex, context),
+            Inline::Code(code) => self.code(out, &lines_as_spaces(code), context),
+            Inline::Math(tex) => math(out, tex, context),
             Inline::Link {
                 target,
                 title,
@@ -204,22 +204,23 @@ impl Writer<'_> {
         }
     }
 
-    fn math(&mut self, out: &mut String, tex: &str, context: Context) {
-        let tex = lines_as_spaces(tex);
-        let tex = tex.trim();
-        if self.settings.math && !tex.contains('`') {
-            out.push_str("$`");
-            verbatim(out, tex, context);
-            out.push_str("`$");
+    /// Code in a line, but in a cell, where it holds `\|`, as HTML, where
+    /// the site allows it: a cell reads `\|` as `|`, even in code, and `\\|`
+    /// as its end.
+    fn code(&mut self, out: &mut String, code: &str, context: Context) {
+        let bar = context == Context::Cell && code.split("\\\\").any(|part| part.contains("\\|"));
+        if bar && self.settings.raw_html {
+            out.push_str("<code>");
+            escape(out, code, context, self.settings);
+            out.push_str("</code>");
             return;
         }
-        let message = if self.settings.math {
-            "wrote a formula with a backtick as code, as Markdown can't hold it"
-        } else {
-            "wrote formulas as code, as `math` is off"
-        };
-        self.warnings.push(None, message);
-        code_span(out, tex, context);
+        if bar {
+            let message = "wrote `\\|` in code in a table as `\\\\|`, as Markdown's tables can't \
+                           hold it, and `raw_html` is off";
+            self.warnings.push(None, message);
+        }
+        code_span(out, code, context);
     }
 }
 
@@ -326,6 +327,22 @@ fn code_span(out: &mut String, code: &str, context: Context) {
     verbatim(out, code, context);
     out.push_str(pad);
     out.push_str(&fence);
+}
+
+/// Writes `tex` as a formula in a line, between `` $` `` and `` `$ ``, as
+/// GitHub does. A formula the site can't write is code by now.
+fn math(out: &mut String, tex: &str, context: Context) {
+    let mut tex = lines_as_spaces(tex).trim().to_string();
+    if context == Context::Cell {
+        // A cell reads `\|` as `|`, so it's `\Vert`, the same symbol.
+        let parts: Vec<String> = (tex.split("\\\\"))
+            .map(|part| part.replace("\\|", "\\Vert "))
+            .collect();
+        tex = parts.join("\\\\");
+    }
+    out.push_str("$`");
+    verbatim(out, &tex, context);
+    out.push_str("`$");
 }
 
 /// Writes a link's or image's destination, between `<` and `>`, and its

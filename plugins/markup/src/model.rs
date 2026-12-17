@@ -35,6 +35,9 @@ pub enum Block {
     Heading {
         /// Its level, from 1.
         level: u8,
+        /// Its number, like `1. `, or empty, written before what it says,
+        /// but not in the text a link to it is given.
+        number: String,
         /// What it says.
         content: Vec<Inline>,
         /// The ids the format gives it, which [`Target::Id`] links to.

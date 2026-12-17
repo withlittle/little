@@ -172,6 +172,7 @@ impl<'s> Resolver<'s> {
                 let level = (depth + 1).saturating_sub(self.promoted).max(1);
                 out.push(Block::Heading {
                     level: u8::try_from(level).unwrap_or(u8::MAX),
+                    number: String::new(),
                     content: self.inlines(title),
                     ids,
                 });

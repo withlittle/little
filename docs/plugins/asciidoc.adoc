@@ -35,7 +35,7 @@ With `+:experimental:+` in the header, as in Asciidoctor, a key, `+kbd:[Ctrl+C]+
 == Sections and links
 
 A section's title, `+== Title+`, is a heading with as many `#` as it has `=`, from `##` to `######`.
-With `+:sectnums:+`, its title has its number, as Asciidoctor numbers it.
+With `+:sectnums:+`, its heading has its number, as Asciidoctor numbers it.
 Its id leads to it too: the one Asciidoctor works out from its title, like `+_the_header+`, or one you give it, with `+[#id]+` or `+[[id]]+`.
 
 A cross-reference, like `+<<_the_header>>+` or `+xref:_the_header[]+`, leads to the id on this page, and shows its section's title, as <<_the_header>> does.
@@ -60,7 +60,7 @@ A numbered list's style, like `+[loweralpha]+`, is lost, as Markdown numbers lis
 A listing block, `+----+`, is a code block, highlighted in the language its `+[source,lang]+` names, or `+:source-language:+` sets.
 A literal block, `+....+`, or an indented paragraph, is one with no language.
 A code block goes to link:using-plugins.md#code-blocks[plugins] that render its language, and a `+[source,mermaid]+` block is a link:../writing/diagrams.md[diagram].
-Callouts stay in the code, as you write them, and their list is a numbered list:
+Callouts show in the code as circled numbers, like ①, and their list is a numbered list:
 
 [source,yaml]
 ----
@@ -89,7 +89,7 @@ An admonition's title, `+.Title+`, is its alert's.
 |A quote, ending with its attribution
 
 |Verse, `+[verse]+`
-|A quote that keeps its line breaks
+|A quote that keeps its line breaks and indentation
 
 |Example, `+====+`, sidebar, `+****+`, and open, `+--+`
 |What they hold

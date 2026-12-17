@@ -127,6 +127,15 @@ fn reads_inline_markup() {
 }
 
 #[test]
+fn keeps_markup_in_monospace() {
+    let source = "`*bold mono*` and `cd _dir_`\n\n[cols=1m]\n|===\n|*bold*\n|===\n";
+    assert_eq!(
+        md(source),
+        "**`bold mono`** and `cd `*`dir`*\n\n|  |\n| --- |\n| **`bold`** |\n"
+    );
+}
+
+#[test]
 fn reads_constrained_and_unconstrained_markup() {
     assert_eq!(
         md("**un**constrained, __it__alic, ``mono``spaced and a * b * c.\n"),
@@ -197,8 +206,15 @@ fn keeps_a_sections_ids() {
 #[test]
 fn numbers_sections_and_appendices() {
     let source = ":sectnums:\n\n== One\n\n=== One and a half\n\n[discrete]\n== Aside\n\n\
-                  == Two\n\n[appendix]\n== Extra\n";
+                  == Two\n\nSee <<_one_and_a_half>> and <<_extra>>.\n\n[appendix]\n== Extra\n";
     let text = md(source);
+    // A link to a section shows its title alone, as Asciidoctor's does.
+    assert!(
+        text.contains(
+            "See [One and a half](<#11-one-and-a-half>) and [Extra](<#appendix-a-extra>).\n"
+        ),
+        "{text}"
+    );
     assert!(text.contains("## <a id=\"_one\"></a>1. One\n"), "{text}");
     assert!(
         text.contains("### <a id=\"_one_and_a_half\"></a>1.1. One and a half\n"),
@@ -414,10 +430,12 @@ fn reads_description_lists_with_shared_terms() {
 #[test]
 fn reads_callout_lists() {
     let source = "[source,ruby]\n----\nputs 'hello' # <1>\nexit # <2>\n----\n\
-                  <1> Says hello.\n<2> Stops.\n";
+                  <1> Says hello.\n<2> Stops.\n\n\
+                  [source,xml]\n----\n<a/> <!--1-->\n<b/> <!--21-->\n----\n";
     assert_eq!(
         md(source),
-        "```ruby\nputs 'hello' # <1>\nexit # <2>\n```\n\n1. Says hello.\n2. Stops.\n"
+        "```ruby\nputs 'hello' # ①\nexit # ②\n```\n\n1. Says hello.\n2. Stops.\n\n\
+         ```xml\n<a/> <!--①-->\n<b/> <!--21-->\n```\n"
     );
 }
 
@@ -498,11 +516,11 @@ fn falls_back_from_admonitions_without_alerts() {
 #[test]
 fn reads_quotes_and_verses() {
     let source = "[quote,Ada Lovelace,Notes]\n____\nThe engine weaves.\n____\n\n\
-                  [verse,A Poet]\n____\nOne line\nand another\n\nA second stanza\n____\n";
+                  [verse,A Poet]\n____\n  One line\n\t*and* another\n\nA second stanza\n____\n";
     assert_eq!(
         md(source),
         "> The engine weaves.\n>\n> — Ada Lovelace, *Notes*\n\n\
-         > One line\\\n> and another\n>\n> A second stanza\n>\n> — A Poet\n"
+         > \u{a0}\u{a0}One line\\\n> \u{a0}**and** another\n>\n> A second stanza\n>\n> — A Poet\n"
     );
 }
 

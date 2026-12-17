@@ -304,6 +304,10 @@ fn inlines_read_back_as_they_were() {
         ),
         (vec![Math("a`b".into())], "<code>a`b</code>"),
         (
+            vec![Code("a".into()), Math("x`y".into()), Code("b".into())],
+            "<code>ax`yb</code>",
+        ),
+        (
             vec![Link {
                 target: url("https://example.com/a b"),
                 title: "t \"q\"".into(),
@@ -477,6 +481,7 @@ fn decoded(text: &str) -> String {
 fn heading(level: u8, content: Vec<Inline>, ids: &[&str]) -> Block {
     Block::Heading {
         level,
+        number: String::new(),
         content,
         ids: ids.iter().map(|id| id.to_string()).collect(),
     }
@@ -623,6 +628,16 @@ fn lists_are_tight_unless_an_item_needs_a_blank_line() {
         html(vec![list(None, vec![nested])], &Settings::default()),
         expected
     );
+}
+
+#[test]
+fn empty_items_in_items_stay_lists() {
+    let nest = |item| list(None, vec![vec![item]]);
+    let three = nest(nest(list(None, vec![vec![]])));
+    let expected = "<ul>\n<li>\n<ul>\n<li>\n<ul>\n<li></li>\n</ul>\n</li>\n</ul>\n</li>\n</ul>\n";
+    assert_eq!(html(vec![three.clone()], &Settings::default()), expected);
+    let four = html(vec![nest(three)], &Settings::default());
+    assert_eq!(four.matches("<ul>").count(), 4, "{four}");
 }
 
 #[test]
@@ -827,6 +842,29 @@ fn tables_are_gfms_with_a_line_in_each_cell() {
         [flattened, "wrote tables as lists, as `tables` is off"]
     );
 
+    // A cell reads `\|` as `|`, even in code or math.
+    let row = |inline| vec![vec![para(vec![inline])]];
+    let table = Block::Table(Table {
+        rows: vec![
+            row(Inline::Code("a\\|b".into())),
+            row(Inline::Math("\\|x\\|_2 \\\\|".into())),
+        ],
+        ..Table::default()
+    });
+    let rendered = html(vec![table.clone()], &Settings::default());
+    assert!(
+        rendered.contains("<td><code>a\\|b</code></td>"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains(">\\Vert x\\Vert _2 \\\\|</code>"),
+        "{rendered}"
+    );
+    let (_, warnings) = markdown(vec![table], &settings);
+    let lost = "wrote `\\|` in code in a table as `\\\\|`, as Markdown's tables can't hold it, \
+                and `raw_html` is off";
+    assert_eq!(warnings, [lost]);
+
     // Markdown's tables need a row of headers, which the theme hides.
     let table = Block::Table(Table {
         rows: vec![vec![cell("a")]],
@@ -911,6 +949,8 @@ fn formulas_are_math_where_math_is_on() {
     assert!(warnings.is_empty());
     let (_, warnings) = markdown(blocks, &none());
     assert_eq!(warnings, ["wrote formulas as code, as `math` is off"]);
+    let beside = vec![Inline::Code("a".into()), Inline::Math("b".into())];
+    assert_eq!(inline_html(beside, &none()), "<code>ab</code>");
 }
 
 #[test]

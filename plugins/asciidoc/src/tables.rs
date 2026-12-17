@@ -108,7 +108,7 @@ impl Reader<'_> {
             ColumnStyle::Strong | ColumnStyle::Header => {
                 vec![Inline::Styled(Kind::Strong, inlines)]
             }
-            ColumnStyle::Monospace => vec![Inline::Code(inlines::flatten(&inlines))],
+            ColumnStyle::Monospace => inlines::monospace(inlines),
             _ => inlines,
         })]
     }

@@ -67,6 +67,7 @@ pub fn convert(text: &str, lines_before: usize) -> (Document, Vec<Warning>) {
         if !content.is_empty() {
             blocks.push(Block::Heading {
                 level: 1,
+                number: String::new(),
                 content,
                 ids: Vec::new(),
             });
@@ -548,6 +549,7 @@ impl Converter<'_> {
         );
         blocks.push(Block::Heading {
             level: u8::try_from(headline.level() + 1).unwrap_or(u8::MAX),
+            number: String::new(),
             content,
             ids: custom_id.into_iter().collect(),
         });

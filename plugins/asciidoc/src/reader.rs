@@ -98,6 +98,7 @@ impl<'a> Reader<'a> {
             let ids = header.id().map(str::to_string).into_iter().collect();
             blocks.push(Block::Heading {
                 level: 1,
+                number: String::new(),
                 content,
                 ids,
             });
