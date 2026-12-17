@@ -31,11 +31,13 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
+use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value};
+use wasip2::random::{insecure, random};
 
 wit_bindgen::generate!({ path: "../../wit/plugin.wit", world: "hooks" });
 
@@ -304,7 +306,23 @@ impl code_blocks::Guest for Plugin {
                     .as_secs()
                     .to_string(),
             ),
-            "random" => text(RandomState::new().hash_one(0).to_string()),
+            "connect" => TcpStream::connect(argument)
+                .map(|_| Output::Markdown("connected".to_string()))
+                .map_err(|error| error.to_string()),
+            "send" => UdpSocket::bind("127.0.0.1:0")
+                .and_then(|socket| socket.send_to(b"", argument))
+                .map(|_| Output::Markdown("sent".to_string()))
+                .map_err(|error| error.to_string()),
+            "lookup" => (argument, 80)
+                .to_socket_addrs()
+                .map(|_| Output::Markdown("found".to_string()))
+                .map_err(|error| error.to_string()),
+            "random" => text(format!(
+                "{} {:?} {:?}",
+                RandomState::new().hash_one(0),
+                random::get_random_bytes(8),
+                insecure::get_insecure_random_bytes(8)
+            )),
             "print" => {
                 println!("{argument}");
                 text(String::new())

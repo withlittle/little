@@ -4364,8 +4364,8 @@ mod tests {
         // The chain ends with the built-in theme, so a `theme.enabled` or a
         // `theme.source` in its config would be ignored.
         let theme = builtin_theme();
-        for key in ["theme.enabled", "theme.source"] {
-            assert_eq!(value(&theme.site, key), None, "{key}");
+        for key in ["enabled", "source"] {
+            assert_eq!(value(&theme.theme, key), None, "{key}");
         }
     }
 

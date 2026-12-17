@@ -4955,20 +4955,30 @@ mod tests {
         let built = build(&site).unwrap();
         assert_eq!(fs::read_to_string(&home).unwrap(), "./theme||");
 
-        // The theme's settings are the site's, over the theme's own, and a
-        // plugin is there if it's in use, with its settings as it gets them.
+        // The theme's settings are the site's, over the theme's own. A
+        // rebuild renders each page again, as what it's given has changed.
+        let in_theme = "theme:\n  source: ./theme\n  accent: teal\n";
+        fs::write(site.join("theme/little.yml"), "theme: { accent: red }\n").unwrap();
+        fs::write(site.join("little.yml"), in_theme).unwrap();
+        let built = rebuild(&site, &built).unwrap();
+        assert_eq!(fs::read_to_string(&home).unwrap(), "./theme|teal|");
+
+        // A plugin is there if it's in use, with its settings as it gets them.
         let wasm = crate::plugin::tests::test_plugin().display().to_string();
         let site_cfg = format!(
-            "theme:\n  source: ./theme\n  accent: teal\n\
-             plugins:\n  test:\n    wasm: {wasm}\n    extensions: [test, txt]\n  \
+            "{in_theme}plugins:\n  test:\n    wasm: {wasm}\n    extensions: [test, txt]\n  \
              off:\n    wasm: {wasm}\n    enabled: false\n"
         );
-        fs::write(site.join("theme/little.yml"), "theme: { accent: red }\n").unwrap();
         fs::write(site.join("little.yml"), site_cfg).unwrap();
-        // A rebuild renders each page again, as what it's given has changed.
-        rebuild(&site, &built).unwrap();
+        let built = rebuild(&site, &built).unwrap();
         let page = fs::read_to_string(&home).unwrap();
         assert_eq!(page, "./theme|teal|test=test,txt//;");
+
+        // And gone once it isn't. Its `html` hook rendered each page again;
+        // now only the change to the plugins in use does.
+        fs::write(site.join("little.yml"), in_theme).unwrap();
+        rebuild(&site, &built).unwrap();
+        assert_eq!(fs::read_to_string(&home).unwrap(), "./theme|teal|");
     }
 
     #[test]
@@ -7403,7 +7413,7 @@ mod tests {
         // same in every version.
         assert_eq!(read("1.0/index.html"), format!("{jan} {jan} {feb}"));
         assert_eq!(read("1.0/guide.html"), format!("{jan} {jan} {feb}"));
-        assert!(!site.join("dist/1.0/new").exists());
+        assert!(!site.join("dist/1.0/new.html").exists());
     }
 
     #[test]
@@ -7750,15 +7760,26 @@ mod tests {
         );
 
         // Without its destination, or after a build into another, it's a
-        // build.
+        // build: it leaves its marker, and clears what little built there
+        // before.
         fs::remove_dir_all(&dist).unwrap();
         let built = rebuild(&site, &built).unwrap();
         assert_eq!(fs::read_to_string(dist.join("index.html")).unwrap(), "Home");
+        assert!(dist.join(MARKER_FILE).is_file());
         let config = format!("{IN_THEME}  destination:\n    directory: ./public\n");
-        write(&site, &[("little.yml", &config)]);
+        let marker = format!("public/{MARKER_FILE}");
+        write(
+            &site,
+            &[
+                ("little.yml", &config),
+                (&marker, ""),
+                ("public/old.html", ""),
+            ],
+        );
         rebuild(&site, &built).unwrap();
         let public = fs::read_to_string(site.join("public/index.html")).unwrap();
         assert_eq!(public, "Home");
+        assert!(!site.join("public/old.html").exists());
     }
 
     #[test]
