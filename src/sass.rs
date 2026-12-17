@@ -169,6 +169,7 @@ fn within(path: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::scratch;
 
     /// A file read from `origin`, at `path`.
     fn file(path: &str, origin: &str, contents: &str) -> StaticFile {
@@ -261,12 +262,22 @@ mod tests {
             let message = compile_from("style.scss", &source, &[("a/_b.scss", "")]);
             format!("{:#}", message.unwrap_err())
         };
+        // A stylesheet on disk, outside `_sass/`, by its path, and by a `../`
+        // path from the folder the tests run in.
+        let (_tmp, root) = scratch(&[("outside.scss", "p { color: red; }")]);
+        let path = root.join("outside");
+        let from_root = path.strip_prefix(path.ancestors().last().unwrap()).unwrap();
+        let up = "../".repeat(std::env::current_dir().unwrap().ancestors().count());
+        let slashes = |path: &Path| path.to_string_lossy().replace('\\', "/");
+        let (absolute, relative) = (slashes(&path), up + &slashes(from_root));
         let outside = [
             "../_static/other",
             "a/../../outside",
             "/etc/hosts",
             "style",
             "stdin",
+            &absolute,
+            &relative,
         ];
         for load in outside {
             let message = error(load);
