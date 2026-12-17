@@ -309,10 +309,20 @@ impl<'a> Normalizer<'a> {
                     push(out, Inline::Code(code));
                 }
             }
+            Inline::Math(tex) if tex.trim().is_empty() => {}
+            Inline::Math(tex) if settings.math && !tex.contains('`') => {
+                push(out, Inline::Math(tex))
+            }
             Inline::Math(tex) => {
-                if !tex.trim().is_empty() {
-                    push(out, Inline::Math(tex));
-                }
+                let message = if settings.math {
+                    "wrote a formula with a backtick as code, as Markdown can't hold it"
+                } else {
+                    "wrote formulas as code, as `math` is off"
+                };
+                self.warnings.push(None, message);
+                // Here, not as it's written, so it joins the code beside it,
+                // which Markdown would read as one with it.
+                push(out, Inline::Code(tex.trim().to_string()));
             }
             Inline::Footnote(label) => {
                 if !settings.footnotes {

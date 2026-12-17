@@ -163,7 +163,7 @@ impl Writer<'_> {
         match inline {
             Inline::Text(text) => escape(out, text, context, self.settings),
             Inline::Code(code) => code_span(out, &lines_as_spaces(code), context),
-            Inline::Math(tex) => self.math(out, tex, context),
+            Inline::Math(tex) => math(out, tex, context),
             Inline::Link {
                 target,
                 title,
@@ -202,24 +202,6 @@ impl Writer<'_> {
             }
             _ => unreachable!("delimited text is written by `delimited`"),
         }
-    }
-
-    fn math(&mut self, out: &mut String, tex: &str, context: Context) {
-        let tex = lines_as_spaces(tex);
-        let tex = tex.trim();
-        if self.settings.math && !tex.contains('`') {
-            out.push_str("$`");
-            verbatim(out, tex, context);
-            out.push_str("`$");
-            return;
-        }
-        let message = if self.settings.math {
-            "wrote a formula with a backtick as code, as Markdown can't hold it"
-        } else {
-            "wrote formulas as code, as `math` is off"
-        };
-        self.warnings.push(None, message);
-        code_span(out, tex, context);
     }
 }
 
@@ -326,6 +308,14 @@ fn code_span(out: &mut String, code: &str, context: Context) {
     verbatim(out, code, context);
     out.push_str(pad);
     out.push_str(&fence);
+}
+
+/// Writes `tex` as a formula in a line, between `` $` `` and `` `$ ``, as
+/// GitHub does. A formula the site can't write is code by now.
+fn math(out: &mut String, tex: &str, context: Context) {
+    out.push_str("$`");
+    verbatim(out, lines_as_spaces(tex).trim(), context);
+    out.push_str("`$");
 }
 
 /// Writes a link's or image's destination, between `<` and `>`, and its

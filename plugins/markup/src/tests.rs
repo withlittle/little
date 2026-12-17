@@ -304,6 +304,10 @@ fn inlines_read_back_as_they_were() {
         ),
         (vec![Math("a`b".into())], "<code>a`b</code>"),
         (
+            vec![Code("a".into()), Math("x`y".into()), Code("b".into())],
+            "<code>ax`yb</code>",
+        ),
+        (
             vec![Link {
                 target: url("https://example.com/a b"),
                 title: "t \"q\"".into(),
@@ -921,6 +925,8 @@ fn formulas_are_math_where_math_is_on() {
     assert!(warnings.is_empty());
     let (_, warnings) = markdown(blocks, &none());
     assert_eq!(warnings, ["wrote formulas as code, as `math` is off"]);
+    let beside = vec![Inline::Code("a".into()), Inline::Math("b".into())];
+    assert_eq!(inline_html(beside, &none()), "<code>ab</code>");
 }
 
 #[test]
