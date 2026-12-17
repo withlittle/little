@@ -2,7 +2,7 @@
 //! comrak works out its id, and of each anchor; and the text of a link
 //! that has none, from the heading it leads to.
 
-use crate::inline::html_pieces;
+use crate::inline::{html_pieces, reference_end};
 use crate::model::{Block, Document, Inline, Target, plain_text};
 use crate::settings::Settings;
 use crate::slug::slug;
@@ -360,19 +360,12 @@ fn html_text(html: &str) -> String {
         let mut rest = piece;
         while let Some(at) = rest.find('&') {
             out.push_str(&rest[..at]);
-            let after = &rest[at + 1..];
-            let name = after.find(';').filter(|&end| {
-                end > 0
-                    && end <= 32
-                    && after[..end]
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '#')
-            });
-            match name {
-                Some(end) => rest = &after[end + 1..],
+            rest = &rest[at..];
+            match reference_end(rest) {
+                Some(end) => rest = &rest[end..],
                 None => {
                     out.push('&');
-                    rest = after;
+                    rest = &rest[1..];
                 }
             }
         }

@@ -584,6 +584,10 @@ fn keeps_html_and_leaves_out_other_exports() {
         html(org),
         "<div class=\"x\">raw</div><hr class=\"y\"><p>Press <kbd>C-c</kbd>.</p>\n"
     );
+    assert_eq!(
+        html("Raw @@html:<b>AT&amp;T</b> a&nbsp;b@@.\n"),
+        "<p>Raw <b>AT&amp;T</b> a\u{a0}b.</p>\n"
+    );
 }
 
 #[test]

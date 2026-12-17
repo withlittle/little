@@ -363,6 +363,13 @@ fn inlines_read_back_as_they_were() {
             "<span></span><kbd>K</kbd>",
         ),
         (
+            vec![Html {
+                html: "<b>AT&amp;T</b> &lt;i&gt; a&nbsp;b &#169; &#xA9; &hearts; &c".into(),
+                line: None,
+            }],
+            "<span></span><b>AT&amp;T</b> &lt;i&gt; a\u{a0}b © © ♥ &amp;c",
+        ),
+        (
             vec![
                 text("a "),
                 Html {
