@@ -14,7 +14,9 @@
   has little, not lychee, find the anchors in the site's own pages, and by
   [0085](./0085-each-page-in-a-file-named-for-it.md), which leads a
   link to a page to the page's file, and warns of a link in Markdown to a
-  page with a `/` at its end
+  page with a `/` at its end, and by
+  [0105](./0105-links-match-their-files-case.md), which warns of a link
+  to a file the build wrote with its name in another case, on any system
 - Date: 2026-10-01
 
 ## Context

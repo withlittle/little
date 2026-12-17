@@ -114,3 +114,4 @@ made, and link to each other.
 - [0102 — A plugin for attributes](0102-a-plugin-for-attributes.md)
 - [0103 — A page's templates, in `theme.templates`](0103-a-pages-templates-in-theme-templates.md)
 - [0104 — Paths that differ only in case clash](0104-paths-that-differ-only-in-case-clash.md)
+- [0105 — Links match their files' case](0105-links-match-their-files-case.md)

@@ -314,6 +314,9 @@ impl Checker {
             .map(|(id, link, request)| {
                 let client = &client;
                 async move {
+                    if let Some(reason) = site.in_another_case(client, &request.uri) {
+                        return Some((id, (site.shown(&link, &request.uri), reason)));
+                    }
                     let (checked, reason) = match client.check(request).await {
                         Ok(response) => {
                             let status = response.status();
@@ -334,6 +337,9 @@ impl Checker {
             .map(|(url, request)| {
                 let client = &client;
                 async move {
+                    if let Some(reason) = site.in_another_case(client, &request.uri) {
+                        return (url, Err(reason));
+                    }
                     let file = match client.check(request).await {
                         Ok(response) if response.status().is_error() => {
                             Err(response.status().to_string())
@@ -599,6 +605,9 @@ struct Site<'a> {
     /// The URL of each page that's built into a file named for it, like
     /// `/guide/install`, in `guide/install.html`, from the root of the site.
     named: HashSet<&'a str>,
+    /// Each file the build wrote, by its path in the destination in
+    /// lowercase.
+    lowercase: HashMap<PathBuf, &'a Path>,
 }
 
 impl<'a> Site<'a> {
@@ -628,6 +637,9 @@ impl<'a> Site<'a> {
             })
             .map(|(_, url)| url.as_str())
             .collect();
+        let lowercase = (built.files.keys())
+            .map(|file| (crate::site::lowercase(file), file.as_path()))
+            .collect();
         Ok(Self {
             built,
             destination,
@@ -635,7 +647,42 @@ impl<'a> Site<'a> {
             own,
             written,
             named,
+            lowercase,
         })
+    }
+
+    /// Why `link` is broken, if it leads into the destination to a file the
+    /// build wrote only with its name in another case, like `/Guide/install`
+    /// to the page at `/guide/install`. A disk that ignores case, as macOS's
+    /// and Windows' do, would find it, so it's looked for among the files
+    /// the build wrote, alike on any system.
+    fn in_another_case(&self, client: &Client, link: &Uri) -> Option<String> {
+        let mut led = link.clone();
+        client.remap(&mut led).ok()?;
+        let path = Url::parse(led.as_str()).ok()?.to_file_path().ok()?;
+        let rel = path.strip_prefix(&self.destination).ok()?;
+        // The file itself, the page in a file named for it, or its folder's.
+        let mut named = rel.as_os_str().to_owned();
+        named.push(".html");
+        let ways = [rel.to_path_buf(), named.into(), rel.join("index.html")];
+        if ways.iter().any(|way| self.built.files.contains_key(way)) {
+            return None;
+        }
+        let lower = |way: &PathBuf| self.lowercase.get(&crate::site::lowercase(way));
+        let file = ways.iter().find_map(lower)?;
+        let (what, url) = match self.built.urls.get(*file) {
+            Some(url) => ("page", url.clone()),
+            None => (
+                "file",
+                file.iter()
+                    .map(|part| format!("/{}", part.to_string_lossy()))
+                    .collect(),
+            ),
+        };
+        let path = &self.built.url.path;
+        Some(format!(
+            "Cannot find file: the {what} is at {path}{url}, in another case"
+        ))
     }
 
     /// The URL of the page that `href` leads to with a `/` at its end, like
@@ -1017,6 +1064,43 @@ mod tests {
                 "broken link guide/install.md#from-sorce in docs/README.md: Cannot find fragment"
                     .to_string(),
                 format!("broken link guide/uninstall.md in docs/README.md: {NOT_FOUND}"),
+            ]
+        );
+    }
+
+    #[test]
+    fn finds_a_link_to_a_file_in_another_case() {
+        let broken = broken_links(
+            Scope::Internal,
+            &[
+                BARE_THEME[0],
+                BARE_THEME[1],
+                (
+                    "docs/README.md",
+                    "[Install](guide/Install.md) [Usage](/Guide/#usage) ![Logo](Images/logo.png) \
+                     [Install](guide/install.md) [Usage](/guide/#usage)\n",
+                ),
+                ("docs/guide/README.md", "# Guide\n\n## Usage\n"),
+                ("docs/guide/install.md", "# Install\n"),
+                ("docs/images/logo.png", "png"),
+            ],
+        );
+        let ignored = |file: &str| format!("Cannot find file: the {file}, in another case");
+        assert_eq!(
+            broken,
+            [
+                format!(
+                    "broken link /Guide/#usage in docs/README.md: {}",
+                    ignored("page is at /guide/")
+                ),
+                format!(
+                    "broken link Images/logo.png in docs/README.md: {}",
+                    ignored("file is at /images/logo.png")
+                ),
+                format!(
+                    "broken link guide/Install.md in docs/README.md: {}",
+                    ignored("page is at /guide/install")
+                ),
             ]
         );
     }
