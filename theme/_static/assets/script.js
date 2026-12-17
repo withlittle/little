@@ -1,7 +1,7 @@
 // The built-in theme's script. Every page works without it: it adds a toggle
 // between light and dark, scrolls the nav to the current page, lets a table
 // as wide as the page scroll, adds a button to copy each code block, and
-// marks where the reader is in the table of contents.
+// marks where the reader is in the table of contents, scrolling it there.
 (() => {
   const root = document.documentElement;
 
@@ -33,21 +33,22 @@
     if (wide.matches && nav?.matches(":popover-open")) nav.hidePopover();
   });
 
-  // A long nav scrolls by itself, so scroll it, but not the page, to bring
-  // the current page's link into sight, a third of the way down: as the page
-  // opens, or the drawer does.
-  const reveal = () => {
-    const link = nav?.querySelector('a[aria-current="page"]');
+  // A long nav scrolls by itself, as a long table of contents does. Scroll
+  // one, but not the page, to bring a link into sight, a third of the way
+  // down: in the nav, the current page's, as the page opens or the drawer
+  // does.
+  const reveal = (scroller, link) => {
     if (!link) return;
-    const box = nav.getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
     const { top, bottom } = link.getBoundingClientRect();
     if (top >= box.top && bottom <= box.bottom) return;
-    nav.scrollTop += top - box.top - box.height / 3;
+    scroller.scrollTop += top - box.top - box.height / 3;
   };
+  const currentPage = nav?.querySelector('a[aria-current="page"]');
   nav?.addEventListener("toggle", (event) => {
-    if (event.newState === "open") reveal();
+    if (event.newState === "open") reveal(nav, currentPage);
   });
-  reveal();
+  reveal(nav, currentPage);
 
   // The table of contents folded above the page folds again once the reader
   // picks a heading.
@@ -111,8 +112,8 @@
   }
 
   // Mark the heading the reader is at in the table of contents beside the
-  // page: the last one above the top of the window, or the last of all at
-  // the bottom of the page.
+  // page, and keep the mark in sight: the last heading above the top of the
+  // window, or the last of all at the bottom of the page.
   const fragment = (link) => {
     try {
       return decodeURIComponent(link.hash.slice(1));
@@ -124,6 +125,7 @@
     .map((link) => [link, document.getElementById(fragment(link))])
     .filter(([, heading]) => heading);
   if (items.length) {
+    const toc = document.querySelector(".toc");
     let marked;
     const update = () => {
       const top = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + 1;
@@ -140,6 +142,7 @@
       marked?.removeAttribute("data-current");
       link?.setAttribute("data-current", "");
       marked = link;
+      reveal(toc, link);
     };
     let queued = false;
     const queue = () => {
