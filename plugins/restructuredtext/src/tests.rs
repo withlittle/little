@@ -224,6 +224,9 @@ fn reads_custom_and_default_roles() {
     let (text, warnings) = markdown_with(source, NONE);
     assert_eq!(text, "Text , custom, `len(x)` and `default`.\n");
     assert_eq!(warnings, ["8: left out raw HTML, as `raw_html` is off"]);
+    let raw = ".. role:: raw-html(raw)\n   :format: html\n\n\
+               Raw :raw-html:`<b>AT&amp;T</b> a&nbsp;b`.\n";
+    assert_eq!(html(raw), "<p>Raw <b>AT&amp;T</b> a\u{a0}b.</p>\n");
 }
 
 #[test]

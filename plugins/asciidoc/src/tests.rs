@@ -163,6 +163,10 @@ fn reads_passthroughs() {
         md("pass:[<kbd>K</kbd>] and +++<i>i</i>+++\n"),
         "<span></span><kbd>K</kbd> and <i>i</i>\n"
     );
+    assert_eq!(
+        html("+++<b>AT&amp;T</b> a&nbsp;b+++ &hearts;\n"),
+        "<p><span></span><b>AT&amp;T</b> a\u{a0}b ♥</p>\n"
+    );
     let (text, warnings) = markdown_with("Then pass:[<kbd>K</kbd>].\n", NONE);
     assert_eq!(text, "Then .\n");
     assert_eq!(warnings, ["1: left out raw HTML, as `raw_html` is off"]);

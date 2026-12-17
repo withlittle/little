@@ -362,10 +362,10 @@ fn destination(out: &mut String, url: &str, title: &str, context: Context) {
     verbatim(out, &written, context);
 }
 
-/// Writes raw HTML: its tags as they are, and its text with its punctuation
-/// escaped, so it isn't read as Markdown, after an empty `<span>` at the
-/// start of a paragraph's line, where it could start a block of HTML or
-/// code.
+/// Writes raw HTML: its tags and character references as they are, and the
+/// rest of its text with its punctuation escaped, so it isn't read as
+/// Markdown, after an empty `<span>` at the start of a paragraph's line,
+/// where it could start a block of HTML or code.
 fn html_into(out: &mut String, html: &str, context: Context) {
     let line = &out[out.rfind('\n').map_or(0, |at| at + 1)..];
     if context == Context::Paragraph
@@ -379,11 +379,17 @@ fn html_into(out: &mut String, html: &str, context: Context) {
             verbatim(out, piece, context);
             continue;
         }
-        for c in piece.chars() {
+        let mut rest = piece;
+        while let Some(c) = rest.chars().next() {
+            let len = match c {
+                '&' => reference_end(rest).unwrap_or(1),
+                _ => c.len_utf8(),
+            };
             if c.is_ascii_punctuation() && c != '&' {
                 out.push('\\');
             }
-            out.push(c);
+            out.push_str(&rest[..len]);
+            rest = &rest[len..];
         }
     }
 }
@@ -559,6 +565,16 @@ pub(crate) fn html_pieces(html: &str) -> Vec<(bool, &str)> {
         pieces.push((false, &html[text..]));
     }
     pieces
+}
+
+/// The length of the character reference at the start of `text`, like
+/// `&amp;` or `&#169;`, if one is there.
+pub(crate) fn reference_end(text: &str) -> Option<usize> {
+    let name = text.strip_prefix('&')?;
+    // No name is longer than 32 bytes.
+    let end = name.bytes().take(33).position(|b| b == b';')?;
+    let valid = (name.bytes().take(end)).all(|b| b.is_ascii_alphanumeric() || b == b'#');
+    (end > 0 && valid).then_some(end + 2)
 }
 
 /// The length of the tag, comment, or the like at the start of `html`, if
