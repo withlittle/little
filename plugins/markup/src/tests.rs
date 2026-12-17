@@ -268,6 +268,14 @@ fn inlines_read_back_as_they_were() {
             "<strong>「強調」</strong>中文",
         ),
         (vec![Styled(Strikethrough, vec![text("a")])], "<del>a</del>"),
+        (
+            vec![
+                text("1"),
+                Styled(Strikethrough, vec![text(".0")]),
+                text(".1"),
+            ],
+            "1<del>.0</del>.1",
+        ),
         (vec![Styled(Underline, vec![text("a")])], "<u>a</u>"),
         (vec![Styled(Mark, vec![text("a")])], "<mark>a</mark>"),
         (

@@ -523,10 +523,11 @@ fn flanks(subject: &str, range: Range<usize>, byte: u8, settings: &Settings) -> 
         char_at(at)
     };
     let punctuation = |c: char| c.is_punctuation() || c.is_symbol();
+    // Only subscript's single `~` opens before punctuation: `~~` doesn't.
     let left = !after.is_whitespace()
         && (!punctuation(after)
             || (settings.superscript && byte == b'^')
-            || (settings.subscript && byte == b'~')
+            || (settings.subscript && byte == b'~' && range.len() == 1)
             || before.is_whitespace()
             || punctuation(before));
     let right = !before.is_whitespace()
