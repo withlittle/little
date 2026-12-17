@@ -9,7 +9,9 @@
   redirect from where a page or a file is, and by
   [0085](./0085-each-page-in-a-file-named-for-it.md), which builds
   each page into a file named for it, not a folder, and stops the build
-  for a page beside a folder of its name
+  for a page beside a folder of its name, and by
+  [0104](./0104-paths-that-differ-only-in-case-clash.md), which does the
+  same for files whose paths differ only in case
 - Date: 2026-10-01
 
 ## Context

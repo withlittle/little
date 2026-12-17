@@ -1797,9 +1797,13 @@ fn finish(
         let titles: HashMap<&str, &str> = (pages.iter())
             .map(|page| (page.url.trim_end_matches('/'), page.title.as_str()))
             .collect();
+        // In lowercase, as a file in another case is there on a disk that
+        // ignores case.
+        let there: HashSet<String> = paths.iter().map(|path| path.to_lowercase()).collect();
+        let there = |path: &str| there.contains(&path.to_lowercase());
         let alone: HashSet<String> = (redirects.iter())
             .filter(|redirect| redirect.folders().is_none())
-            .map(|redirect| redirect_file(&redirect.from))
+            .map(|redirect| redirect_file(&redirect.from).to_lowercase())
             .collect();
         let mut files = Vec::new();
         for (index, redirect) in redirects.iter().enumerate() {
@@ -1822,9 +1826,8 @@ fn finish(
                 let file = redirect_file(from);
                 // What's there already is a file where the redirect would
                 // be, or a page at its URL, which is in a file of its own.
-                let taken =
-                    paths.contains(&file) || paths.contains(&page_file(from.trim_end_matches('/')));
-                if folders.is_some() && (taken || alone.contains(&file)) {
+                let taken = there(&file) || there(&page_file(from.trim_end_matches('/')));
+                if folders.is_some() && (taken || alone.contains(&file.to_lowercase())) {
                     continue;
                 }
                 // Where it leads is a page, at its URL, a folder's page,
@@ -2341,9 +2344,8 @@ fn remove_file(destination: &Path, path: &Path) -> Result<()> {
 /// `guide.md` and `guide/README.md`, at `/guide` and `/guide/`, which a
 /// host can't serve apart. So would a page a plugin adds, as a file at its
 /// path.
-/// Files whose URLs differ only in case, like `API.md` and `api.md`, aren't
-/// caught, though they clash on a disk that ignores case, as macOS's and
-/// Windows' do by default.
+/// Files whose URLs differ only in case, like `API.md` and `api.md`, are
+/// caught by [`check_written`], with every other file the site writes.
 fn check_clashes(pages: &[Page]) -> Result<()> {
     let mut files: HashMap<&Path, &Page> = HashMap::new();
     let mut urls: HashMap<&str, &Page> = HashMap::new();
@@ -2380,42 +2382,55 @@ fn check_clashes(pages: &[Page]) -> Result<()> {
 /// a folder of that name, `guide/`. A host can't tell `/guide` from
 /// `/guide/`: some serve the page at both, and some look in the folder, and
 /// find another page, or none.
+///
+/// Paths that differ only in case, like `API.html` and `api.html`, clash
+/// too, as they're one file on a disk that ignores case.
 fn check_written(files: Vec<(&Path, String)>, pages: &[&Path]) -> Result<()> {
-    // Each with its place in `files`, so the later of two is the one named
-    // as clashing with the other.
-    let mut written: BTreeMap<&Path, (usize, String)> = BTreeMap::new();
+    // Each by its path in lowercase, with its place in `files`, so the later
+    // of two is the one named as clashing with the other, and its path.
+    let mut written: BTreeMap<PathBuf, (usize, String, &Path)> = BTreeMap::new();
+    let case = |clash: bool| match clash {
+        true => "",
+        false => " on a disk that ignores case, as macOS's and Windows' do",
+    };
     for (place, (path, name)) in files.into_iter().enumerate() {
+        let lower = lowercase(path);
         // Paths sort by their parts, so the files in a folder sort just after it.
-        let under = (written.range(path..).next()).filter(|(file, _)| file.starts_with(path));
-        let other = (path.ancestors().find_map(|folder| written.get(folder)))
+        let under = (written.range::<PathBuf, _>(&lower..).next())
+            .filter(|(file, _)| file.starts_with(&lower));
+        let other = (lower.ancestors().find_map(|folder| written.get(folder)))
             .or(under.map(|(_, other)| other));
-        if let Some((_, other)) = other {
-            bail!("{name} clashes with {other}");
+        if let Some((_, other, at)) = other {
+            let case = case(path.starts_with(at) || at.starts_with(path));
+            bail!("{name} clashes with {other}{case}");
         }
-        written.insert(path, (place, name));
+        written.insert(lower, (place, name, path));
     }
     for page in pages {
-        let Some((place, name)) = written.get(page) else {
+        let Some((place, name, _)) = written.get(&lowercase(page)) else {
             continue;
         };
         let folder = page.with_extension("");
+        let lower = lowercase(&folder);
         // A file of that name, or a version built there, is at the page's
         // URL, and so is the folder's own page, like a redirect from it.
-        let index = folder.join("index.html");
-        let there = (written.get(folder.as_path())).or_else(|| written.get(index.as_path()));
-        if let Some((other_place, other)) = there {
+        let index = lower.join("index.html");
+        let there = (written.get(lower.as_path())).or_else(|| written.get(index.as_path()));
+        if let Some((other_place, other, at)) = there {
             let (later, earlier) = match place < other_place {
                 true => (other, name),
                 false => (name, other),
             };
-            bail!("{later} clashes with {earlier}");
+            let case = case(at.starts_with(&folder));
+            bail!("{later} clashes with {earlier}{case}");
         }
-        let within = (written.range(folder.as_path()..).next())
-            .filter(|(file, _)| file.starts_with(&folder));
-        if let Some((_, (_, other))) = within {
+        let within = (written.range::<PathBuf, _>(&lower..).next())
+            .filter(|(file, _)| file.starts_with(&lower));
+        if let Some((_, (_, other, at))) = within {
+            let case = case(at.starts_with(&folder));
             bail!(
-                "{name} clashes with {other}: a page can't be beside a folder of its name, so \
-                 make it the folder's README, or rename one"
+                "{name} clashes with {other}{case}: a page can't be beside a folder of its name, \
+                 so make it the folder's README, or rename one"
             );
         }
     }
@@ -2439,6 +2454,15 @@ pub fn is_hidden(rel: &Path) -> bool {
     rel.components().any(|component| {
         matches!(component, Component::Normal(name) if name.as_encoded_bytes().starts_with(b"."))
     })
+}
+
+/// `path` in lowercase, as a disk that ignores case, as macOS's and
+/// Windows' do by default, finds it: two paths that differ only in case
+/// are one file there.
+pub fn lowercase(path: &Path) -> PathBuf {
+    (path.iter())
+        .map(|part| part.to_string_lossy().to_lowercase())
+        .collect()
 }
 
 /// Does `exclude`, a `site.source.exclude`, leave out the file or folder at
@@ -3224,10 +3248,28 @@ mod tests {
         );
 
         // A page beside a folder of its name is caught once every file the
-        // site writes is known, and URLs that differ only in case aren't
-        // caught, for now.
+        // site writes is known.
         assert!(check("guide.md", "guide/install.md").is_ok());
-        assert!(check("API.md", "api.md").is_ok());
+    }
+
+    #[test]
+    fn files_whose_paths_differ_only_in_case_clash() {
+        let check = |files: [&str; 2], page: &str| {
+            let files = files.map(|file| (Path::new(file), file.to_string()));
+            check_written(files.into(), &[Path::new(page)]).map_err(|e| e.to_string())
+        };
+        let ignored = "on a disk that ignores case, as macOS's and Windows' do";
+        assert_eq!(
+            check(["API.html", "api.html"], "API.html"),
+            Err(format!("api.html clashes with API.html {ignored}"))
+        );
+        assert_eq!(
+            check(["Guide.html", "guide/install.html"], "Guide.html"),
+            Err(format!(
+                "Guide.html clashes with guide/install.html {ignored}: a page can't be beside a \
+                 folder of its name, so make it the folder's README, or rename one"
+            ))
+        );
     }
 
     #[test]
@@ -5365,6 +5407,14 @@ mod tests {
                 ),
             ),
             (
+                "/Guide/",
+                format!(
+                    "the redirect from /Guide/ clashes with {} on a disk that ignores case, as \
+                     macOS's and Windows' do",
+                    page("guide/README.md")
+                ),
+            ),
+            (
                 "/old.html",
                 format!(
                     "{} clashes with the redirect from /old.html",
@@ -5499,6 +5549,13 @@ mod tests {
         assert_eq!(built.urls[this], "/widgets/this");
         assert_eq!(built.origins[this], "the redirect from /widgets/this");
         assert_eq!(warnings_of(&built), Vec::<String>::new());
+        // It gives way to them in another case too, as they're there on a
+        // disk that ignores case.
+        redirects(
+            "    - { to: /tools/*, from: [/Widgets/*, /gadgets/*] }\n    \
+             - { to: /tools/this, from: [/Gadgets/deep/that] }\n",
+        )
+        .unwrap();
 
         // One from every page of the site, or to every page of it, is each
         // page's, but for those at a page that's there.
