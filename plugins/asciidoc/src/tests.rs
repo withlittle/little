@@ -357,6 +357,12 @@ fn nests_a_list_of_another_kind_as_asciidoctor_does() {
         md(source),
         "- One\n- Two\n  1. First\n  2. Second\n\n* Three\n"
     );
+    // In the inner list, after a nested one, but not after an attribute list.
+    let source = "* One\n** Two\n\n. First\n. Second\n\n[start=4]\n. Fourth\n";
+    assert_eq!(
+        md(source),
+        "- One\n  - Two\n    1. First\n    2. Second\n\n4. Fourth\n"
+    );
 }
 
 #[test]
