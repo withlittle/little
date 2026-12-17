@@ -36,7 +36,9 @@ little init my-docs
 created my-docs/little.yml
 created my-docs/docs/README.md
 created my-docs/.gitignore
-next: cd my-docs && little serve
+next:
+  cd my-docs
+  little serve
 ```
 
 - `little.yml` names the site after its folder, here `my-docs`, with what a
