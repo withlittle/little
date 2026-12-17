@@ -548,6 +548,16 @@ fn writes_block_titles_before_blocks() {
 }
 
 #[test]
+fn reads_a_title_attribute_as_a_title() {
+    let source = "[source,yaml,title=\"app.yml\"]\n----\nkey: value\n----\n\n\
+                  image::x.png[Alt,title=\"The *x < y* view\"]\n";
+    assert_eq!(
+        md(source),
+        "*app.yml*\n\n```yaml\nkey: value\n```\n\n![Alt](<x.png>)\n\n*The **x \\< y** view*\n"
+    );
+}
+
+#[test]
 fn numbers_titles_as_asciidoctor_does() {
     let source = ".One\n====\nA.\n====\n\n.Two\n====\nB.\n====\n\n.A table\n|===\n|x\n|===\n\n\
                   :example-caption!:\n\n.Three\n====\nC.\n====\n";

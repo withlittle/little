@@ -95,14 +95,29 @@ impl Reader<'_> {
     }
 
     /// The title of `node`, after its caption, like `Table 1. `, as a
-    /// paragraph in emphasis, as Asciidoctor shows it, if it has one.
+    /// paragraph in emphasis, as Asciidoctor shows it, if it has one: in a
+    /// `.Title` line, or in a `title` attribute.
     fn caption<'b>(&mut self, node: &'b Node<'b>) -> Option<Block> {
-        let title = node.title_content()?;
+        let mut title = (node.title_content())
+            .map(|title| self.inlines(title.inlines()))
+            .unwrap_or_default();
+        // asciidoc-parser gives a block's `title` attribute only as HTML, and
+        // an image's or a video's, in its macro, only as it's written.
+        if title.is_empty() {
+            title = match node.title().filter(|html| !html.is_empty()) {
+                Some(html) => vec![Inline::Text(text::plain(html))],
+                None => {
+                    let written = macro_title(node)?;
+                    let line = self.line(node.span());
+                    self.title(Span::new(written), line, &text::escape(written))
+                }
+            };
+        }
         let mut content = Vec::new();
         if let Some(caption) = node.caption() {
             content.push(Inline::Text(text::plain(caption)));
         }
-        content.extend(self.inlines(title.inlines()));
+        content.extend(title);
         Some(Block::Paragraph(vec![Inline::Styled(
             Kind::Emphasis,
             content,
@@ -398,6 +413,15 @@ impl Reader<'_> {
         out.extend(self.caption(node));
         let line = Some(self.line(node.span()));
         out.push(Block::Html { html, line });
+    }
+}
+
+/// The `title` attribute in the macro of `node`, an image or a video, which
+/// Asciidoctor reads as its title, as it does a `.Title` line.
+fn macro_title<'b>(node: &'b Node<'b>) -> Option<&'b str> {
+    match node {
+        Node::Media(media) => Some(media.macro_attrlist().named_attribute("title")?.value()),
+        _ => None,
     }
 }
 
