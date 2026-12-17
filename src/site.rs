@@ -2292,11 +2292,26 @@ fn link(value: Option<&mut Value>, url: &SiteUrl) {
 /// Empty the destination for a new build, and mark it as little's. Only a
 /// folder that's empty or that little built can be wiped, so a destination
 /// that points at anything else (the site's folder, say) stops the build
-/// instead of losing its files.
+/// instead of losing its files. The folder itself stays, as a terminal may be
+/// in it: Windows won't delete it then, and elsewhere the terminal would be
+/// left in a deleted folder.
 fn clear_destination(destination: &Path) -> Result<()> {
     if destination.join(MARKER_FILE).is_file() {
-        fs::remove_dir_all(destination)
-            .with_context(|| format!("clearing {}", destination.display()))?;
+        let clearing = || format!("clearing {}", destination.display());
+        for entry in fs::read_dir(destination).with_context(clearing)? {
+            let entry = entry.with_context(clearing)?;
+            // Written again below, so a build that fails here leaves the
+            // folder little's, for the next to clear.
+            if entry.file_name() == MARKER_FILE {
+                continue;
+            }
+            let path = entry.path();
+            let removed = match entry.file_type().with_context(clearing)?.is_dir() {
+                true => fs::remove_dir_all(&path),
+                false => fs::remove_file(&path),
+            };
+            removed.with_context(|| format!("clearing {}", path.display()))?;
+        }
     } else {
         let has_files = match fs::read_dir(destination) {
             Ok(mut entries) => entries.next().is_some(),
@@ -4338,14 +4353,26 @@ mod tests {
         }
 
         // A missing or empty folder is fine, and from then on it's little's:
-        // the next build leaves nothing of the last.
+        // the next build leaves nothing of the last, but keeps the folder, as
+        // a terminal may be in it.
         fs::create_dir_all(root.join("empty")).unwrap();
         for destination in ["./dist", "../empty", "./docs/_build"] {
             let dir = build_into(destination).unwrap().destination;
             fs::write(dir.join("stale.html"), "old").unwrap();
+            fs::create_dir_all(dir.join("stale/folder")).unwrap();
+            // Held open, as a terminal holds the folder it's in.
+            #[cfg(unix)]
+            let held = fs::File::open(&dir).unwrap();
             build_into(destination).unwrap();
             assert!(!dir.join("stale.html").exists(), "{destination}");
+            assert!(!dir.join("stale").exists(), "{destination}");
             assert_eq!(fs::read_to_string(dir.join("index.html")).unwrap(), "Home");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let kept = held.metadata().unwrap().ino() == fs::metadata(&dir).unwrap().ino();
+                assert!(kept, "{destination} was made again");
+            }
         }
     }
 
