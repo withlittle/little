@@ -2052,12 +2052,13 @@ fn page_from(
         .unwrap_or_else(|| fallback_title(&rel));
 
     let url = derive_url(&rel);
-    // In a URL, a `#` or a `?` ends the path, and `%25` is a `%`, so a link
-    // to the page, like the nav's, would lead somewhere else.
-    if url.contains(['#', '?']) || percent_decode_str(&url).decode_utf8_lossy() != url {
+    // In a URL, a `#` or a `?` ends the path, and a `%` starts a code, like
+    // `%25`, so a link to the page, like the nav's, would lead somewhere else,
+    // or a server, like nginx, would refuse it.
+    if url.contains(['#', '?', '%']) {
         bail!(
             "{origin} would be the page at {url}, which a browser reads as another address: \
-             rename it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+             rename it, or its folder, without `#`, `?`, or `%`"
         );
     }
     let out_path = out_path_for_url(destination, &url);
@@ -3286,6 +3287,7 @@ mod tests {
         let named = [
             ("c#.md", "/c#"),
             ("50%25.md", "/50%25"),
+            ("100%.md", "/100%"),
             ("f#/intro.md", "/f#/intro"),
         ];
         for (file, url) in named.into_iter().chain(question) {
@@ -3293,7 +3295,7 @@ mod tests {
             let message = format!("{:#}", build(&site).unwrap_err());
             let why = format!(
                 " would be the page at {url}, which a browser reads as another address: rename \
-                 it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+                 it, or its folder, without `#`, `?`, or `%`"
             );
             assert!(message.ends_with(&why), "{message}");
             assert!(
@@ -3302,11 +3304,9 @@ mod tests {
             );
         }
 
-        // A `%` that isn't a code is itself, and a space is a space.
-        for file in ["100%.md", "a b.md"] {
-            let (_tmp, site) = site_with(file);
-            build(&site).unwrap();
-        }
+        // A space is a space.
+        let (_tmp, site) = site_with("a b.md");
+        build(&site).unwrap();
     }
 
     #[test]
