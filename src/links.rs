@@ -314,7 +314,7 @@ impl Checker {
             .map(|(id, link, request)| {
                 let client = &client;
                 async move {
-                    if let Some(reason) = site.in_another_case(client, &request.uri) {
+                    if let Some(reason) = site.broken_on_a_host(client, &request.uri) {
                         return Some((id, (site.shown(&link, &request.uri), reason)));
                     }
                     let (checked, reason) = match client.check(request).await {
@@ -337,7 +337,7 @@ impl Checker {
             .map(|(url, request)| {
                 let client = &client;
                 async move {
-                    if let Some(reason) = site.in_another_case(client, &request.uri) {
+                    if let Some(reason) = site.broken_on_a_host(client, &request.uri) {
                         return (url, Err(reason));
                     }
                     let file = match client.check(request).await {
@@ -651,16 +651,23 @@ impl<'a> Site<'a> {
         })
     }
 
-    /// Why `link` is broken, if it leads into the destination to a file the
-    /// build wrote only with its name in another case, like `/Guide/install`
-    /// to the page at `/guide/install`. A disk that ignores case, as macOS's
-    /// and Windows' do, would find it, so it's looked for among the files
-    /// the build wrote, alike on any system.
-    fn in_another_case(&self, client: &Client, link: &Uri) -> Option<String> {
+    /// Why `link`, into the destination, is broken on a host, where this
+    /// system would find its file, so it's broken alike on any system: it's
+    /// to a file the build wrote only with its name in another case, like
+    /// `/Guide/install` to the page at `/guide/install`, which a disk that
+    /// ignores case, as macOS's and Windows' do, finds, or it has a `\` in
+    /// its path, like `guide%5Cinstall`, which Windows reads as a folder's
+    /// end, where a host reads it as part of a name.
+    fn broken_on_a_host(&self, client: &Client, link: &Uri) -> Option<String> {
         let mut led = link.clone();
         client.remap(&mut led).ok()?;
-        let path = Url::parse(led.as_str()).ok()?.to_file_path().ok()?;
+        let url = Url::parse(led.as_str()).ok()?;
+        let path = url.to_file_path().ok()?;
         let rel = path.strip_prefix(&self.destination).ok()?;
+        // No name on Windows has a `\`, so it's to no file the build wrote.
+        if cfg!(windows) && url.path().to_ascii_lowercase().contains("%5c") {
+            return Some(Status::from(ErrorKind::InvalidFilePath(link.clone())).to_string());
+        }
         // The file itself, the page in a file named for it, or its folder's.
         let mut named = rel.as_os_str().to_owned();
         named.push(".html");
@@ -1101,6 +1108,32 @@ mod tests {
                     "broken link guide/Install.md in docs/README.md: {}",
                     ignored("page is at /guide/install")
                 ),
+            ]
+        );
+    }
+
+    // Windows reads a `\` as a folder's end, where a host reads it as part of
+    // a name, so only there would these be found.
+    #[test]
+    fn finds_a_link_written_with_a_backslash() {
+        let broken = broken_links(
+            Scope::Internal,
+            &[
+                BARE_THEME[0],
+                BARE_THEME[1],
+                (
+                    "docs/README.md",
+                    "[Install](guide\\install.md) [Install](guide\\install.md#install) \
+                     [Install](guide/install.md#install)\n",
+                ),
+                ("docs/guide/install.md", "# Install\n"),
+            ],
+        );
+        assert_eq!(
+            broken,
+            [
+                format!("broken link guide\\install.md in docs/README.md: {NOT_FOUND}"),
+                format!("broken link guide\\install.md#install in docs/README.md: {NOT_FOUND}"),
             ]
         );
     }
