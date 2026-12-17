@@ -423,10 +423,12 @@ fn reads_description_lists_with_shared_terms() {
 #[test]
 fn reads_callout_lists() {
     let source = "[source,ruby]\n----\nputs 'hello' # <1>\nexit # <2>\n----\n\
-                  <1> Says hello.\n<2> Stops.\n";
+                  <1> Says hello.\n<2> Stops.\n\n\
+                  [source,xml]\n----\n<a/> <!--1-->\n<b/> <!--21-->\n----\n";
     assert_eq!(
         md(source),
-        "```ruby\nputs 'hello' # <1>\nexit # <2>\n```\n\n1. Says hello.\n2. Stops.\n"
+        "```ruby\nputs 'hello' # ①\nexit # ②\n```\n\n1. Says hello.\n2. Stops.\n\n\
+         ```xml\n<a/> <!--①-->\n<b/> <!--21-->\n```\n"
     );
 }
 

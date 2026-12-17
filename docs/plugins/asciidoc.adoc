@@ -60,7 +60,7 @@ A numbered list's style, like `+[loweralpha]+`, is lost, as Markdown numbers lis
 A listing block, `+----+`, is a code block, highlighted in the language its `+[source,lang]+` names, or `+:source-language:+` sets.
 A literal block, `+....+`, or an indented paragraph, is one with no language.
 A code block goes to link:using-plugins.md#code-blocks[plugins] that render its language, and a `+[source,mermaid]+` block is a link:../writing/diagrams.md[diagram].
-Callouts stay in the code, as you write them, and their list is a numbered list:
+Callouts show in the code as circled numbers, like ①, and their list is a numbered list:
 
 [source,yaml]
 ----

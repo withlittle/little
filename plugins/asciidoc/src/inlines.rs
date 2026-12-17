@@ -308,11 +308,19 @@ impl Reader<'_> {
     }
 }
 
-/// A callout in code, as it's written, like `// <1>`.
+/// A callout in code, as a circled number after its comment, like `// ①`,
+/// as downdoc and Pandoc write one. Past ⑳, the last circled number, it's
+/// as it's written, like `// <21>`.
 fn marker(callout: &Callout<'_>) -> String {
-    match &callout.guard {
-        CalloutGuard::LineComment(prefix) => format!("{prefix}<{}>", callout.number),
-        CalloutGuard::Xml => format!("<!--{}-->", callout.number),
+    let number = &callout.number;
+    let circled = (number.parse().ok())
+        .filter(|n| (1..=20).contains(n))
+        .and_then(|n: u32| char::from_u32(0x245f + n));
+    match (&callout.guard, circled) {
+        (CalloutGuard::LineComment(prefix), Some(circled)) => format!("{prefix}{circled}"),
+        (CalloutGuard::LineComment(prefix), None) => format!("{prefix}<{number}>"),
+        (CalloutGuard::Xml, Some(circled)) => format!("<!--{circled}-->"),
+        (CalloutGuard::Xml, None) => format!("<!--{number}-->"),
     }
 }
 
@@ -347,7 +355,7 @@ pub(crate) fn monospace(inlines: Vec<Inline>) -> Vec<Inline> {
 
 /// The text of `nodes`, a verbatim block's, as it's written, but for what
 /// its substitutions change, like an attribute reference, with each callout
-/// as it's written.
+/// as its number.
 pub(crate) fn verbatim(nodes: &[InlineNode<'_>]) -> String {
     fn html(nodes: &[InlineNode<'_>], out: &mut String) {
         for node in nodes {
