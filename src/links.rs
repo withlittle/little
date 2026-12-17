@@ -1350,14 +1350,18 @@ mod tests {
     #[test]
     fn leaves_out_links_into_the_sites_repo() {
         // The built-in theme links to the repository, and each page to its
-        // file there, which no repository has, so none can be checked.
+        // file there, which no repository has, so none can be checked. With
+        // no generator, it links nowhere else, so this needs no network.
         let repo = "https://github.com/withlittle/no-such-repo";
         let broken = broken_links(
             Scope::All,
             &[
                 (
                     "little.yml",
-                    &format!("site:\n  repository:\n    url: {repo}/\n"),
+                    &format!(
+                        "site:\n  repository:\n    url: {repo}/\n  \
+                         generator:\n    enabled: false\n"
+                    ),
                 ),
                 (
                     "docs/README.md",
