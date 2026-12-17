@@ -1335,9 +1335,16 @@ pub(crate) mod tests {
     #[test]
     fn a_plugin_reaches_nothing_little_doesnt_give_it() {
         let mut plugins = started("{}");
-        let md = "```test\nenv\n```\n\n```test\ntime\n```\n\n```test\nread Cargo.toml\n```\n\n\
-                  ```test\nwrite written.txt\n```\n\n```test\nprint Hello\n```\n";
-        let r = render(md, &mut plugins);
+        // Somewhere on this machine it could connect and send to.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = listener.local_addr().unwrap();
+        let md = format!(
+            "```test\nenv\n```\n\n```test\ntime\n```\n\n```test\nread Cargo.toml\n```\n\n\
+             ```test\nwrite written.txt\n```\n\n```test\nconnect {at}\n```\n\n\
+             ```test\nsend {at}\n```\n\n```test\nlookup localhost\n```\n\n\
+             ```test\nprint Hello\n```\n"
+        );
+        let r = render(&md, &mut plugins);
         // No environment variables or arguments, and a clock stopped at the
         // time the build started.
         assert_eq!(
@@ -1345,12 +1352,15 @@ pub(crate) mod tests {
             format!("<p>0 variables and 0 arguments</p>\n<p>{NOW}</p>\n")
                 + "<pre><code class=\"language-test\">read Cargo.toml\n</code></pre>\n"
                 + "<pre><code class=\"language-test\">write written.txt\n</code></pre>\n"
+                + &format!("<pre><code class=\"language-test\">connect {at}\n</code></pre>\n")
+                + &format!("<pre><code class=\"language-test\">send {at}\n</code></pre>\n")
+                + "<pre><code class=\"language-test\">lookup localhost\n</code></pre>\n"
         );
-        // No files, and what it prints goes to little's stderr.
+        // No files and no network, though it can print.
         let reasons: Vec<_> = (r.unrendered_blocks.iter())
             .map(|block| block.reason.as_str())
             .collect();
-        assert_eq!(reasons.len(), 2, "{reasons:?}");
+        assert_eq!(reasons.len(), 5, "{reasons:?}");
         assert!(!Path::new("written.txt").exists());
 
         // Its random numbers are the same in each build.
