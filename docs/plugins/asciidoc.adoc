@@ -89,7 +89,7 @@ An admonition's title, `+.Title+`, is its alert's.
 |A quote, ending with its attribution
 
 |Verse, `+[verse]+`
-|A quote that keeps its line breaks
+|A quote that keeps its line breaks and indentation
 
 |Example, `+====+`, sidebar, `+****+`, and open, `+--+`
 |What they hold

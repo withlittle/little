@@ -507,11 +507,11 @@ fn falls_back_from_admonitions_without_alerts() {
 #[test]
 fn reads_quotes_and_verses() {
     let source = "[quote,Ada Lovelace,Notes]\n____\nThe engine weaves.\n____\n\n\
-                  [verse,A Poet]\n____\nOne line\nand another\n\nA second stanza\n____\n";
+                  [verse,A Poet]\n____\n  One line\n\t*and* another\n\nA second stanza\n____\n";
     assert_eq!(
         md(source),
         "> The engine weaves.\n>\n> — Ada Lovelace, *Notes*\n\n\
-         > One line\\\n> and another\n>\n> A second stanza\n>\n> — A Poet\n"
+         > \u{a0}\u{a0}One line\\\n> \u{a0}**and** another\n>\n> A second stanza\n>\n> — A Poet\n"
     );
 }
 

@@ -426,7 +426,7 @@ fn macro_title<'b>(node: &'b Node<'b>) -> Option<&'b str> {
 }
 
 /// A verse's `inlines`, as paragraphs, one after each blank line, with a
-/// line break at the end of each line.
+/// line break at the end of each line, and each line's indentation.
 fn verse(inlines: Vec<Inline>) -> Vec<Block> {
     let mut paragraphs = Vec::new();
     let mut paragraph = Vec::new();
@@ -450,8 +450,14 @@ fn verse(inlines: Vec<Inline>) -> Vec<Block> {
             if index > 0 {
                 ends += 1;
             }
+            // Markdown trims a line's indentation, but not as no-break spaces.
+            let text = line.trim_start_matches([' ', '\t']);
+            let line = match index > 0 || paragraph.is_empty() {
+                true => "\u{a0}".repeat(line.len() - text.len()) + text,
+                false => line.to_string(),
+            };
             if !line.is_empty() {
-                add(Inline::Text(line.to_string()), &mut ends, &mut paragraph);
+                add(Inline::Text(line), &mut ends, &mut paragraph);
             }
         }
     }
