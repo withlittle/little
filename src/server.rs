@@ -264,7 +264,7 @@ fn rewatch<T: PartialEq>(
 /// Watch a file: the site's config, or a plugin's. A config is optional, and
 /// a plugin can be built again, so either may not exist for a while: watch
 /// its folder rather than the file, forwarding only changes to the file (the
-/// folder may hold the destination too, which every build recreates).
+/// folder may hold the destination too, which every build writes to).
 fn watch_file(
     file: &Path,
     tx: Sender<notify::Result<Event>>,
@@ -345,10 +345,10 @@ fn real_path(path: &Path) -> io::Result<PathBuf> {
 }
 
 /// Does this event only touch the build's own output: the destination, what's
-/// in it, or a folder that holds it? Each build removes the destination and
-/// makes it again, which Windows reports as a change to the folder it's in,
-/// though a change to a file there is reported for the file. A folder the
-/// system has lost track of, and asks to be scanned again, still counts.
+/// in it, or a folder that holds it? A build may make the destination, which
+/// Windows reports as a change to the folder it's in, though a change to a
+/// file there is reported for the file. A folder the system has lost track
+/// of, and asks to be scanned again, still counts.
 fn is_output(event: &Event, destination: &Path) -> bool {
     !event.paths.is_empty()
         && event.paths.iter().all(|path| {
@@ -768,7 +768,7 @@ mod tests {
         };
 
         // What a build writes, and the folder it's in, which Windows reports
-        // as changed as the build removes the destination and makes it again.
+        // as changed as a build makes the destination.
         for path in [
             "/theme/demo/dist/index.html",
             "/theme/demo/dist",

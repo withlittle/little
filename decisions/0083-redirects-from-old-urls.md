@@ -11,7 +11,10 @@
   little sets to `redirect.html` alone), and by
   [0104](./0104-paths-that-differ-only-in-case-clash.md) (a redirect from
   where a page or a file is in another case stops the build, or gives way
-  wherever it would to one in the same case)
+  wherever it would to one in the same case), and by
+  [0106](./0106-names-every-system-can-give-a-file.md) (a redirect from a
+  name Windows can't give a file, or reads as another, like `/aux/` or
+  `/guide./`, stops the build)
 - Date: 2026-11-20
 - Amends: [0002](./0002-theme-structure.md),
   [0013](./0013-pages-that-clash.md),

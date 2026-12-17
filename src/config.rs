@@ -1695,7 +1695,8 @@ fn versions(site: &Mapping, sites_plugins: &[Plugin]) -> Result<Vec<Version>> {
                 "version `{title}`'s `url` must be a path from the root of the site, like `/1.4` \
                  or `/versions/1.4`, with letters, digits, `.`, `-`, and `_` between its `/`s, \
                  each part starting with a letter or a digit, as they name the folders the \
-                 version's built into"
+                 version's built into, which every system must be able to name, unlike `aux` \
+                 or `1.4.`"
             );
         };
         for other in &versions {
@@ -1871,7 +1872,7 @@ fn version_plugins(
 
 /// The path of a version at `url`, a path from the root of the site, like
 /// `/1.4/` or `/versions/1.4`, without the `/` at its end, so empty for `/`,
-/// as each part names a folder; `None` if a part can't.
+/// as each part names a folder, on any system; `None` if a part can't.
 fn version_path(url: &str) -> Option<String> {
     if url == "/" {
         return Some(String::new());
@@ -1880,6 +1881,7 @@ fn version_path(url: &str) -> Option<String> {
     let is_folder = |part: &str| {
         part.starts_with(|c: char| c.is_ascii_alphanumeric())
             && (part.chars()).all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+            && windows_names(part)
     };
     (path.strip_prefix('/')?.split('/').all(is_folder)).then(|| path.to_string())
 }
@@ -1957,7 +1959,8 @@ fn redirects(site: &Mapping) -> Result<Vec<Redirect>> {
                     "the redirect to {to} in `site.redirects` is from `{}`, but each must be \
                      from a URL from the root of the site, where a page was, like `/guide/setup` \
                      or `/setup.html`, with no `?` or `#`, or from every page under a folder, \
-                     like `/guide/*`",
+                     like `/guide/*`, in names every system can give a file, unlike `aux` or \
+                     `old.`",
                     written(url)
                 )
             };
@@ -2021,15 +2024,32 @@ fn leads_somewhere(url: &str) -> bool {
 /// Whether a redirect can be from `url`: a URL from the root of the site
 /// with a page's path, which little can write a page at, in the site's
 /// folder, on any system. A page has no `?query` or `#fragment`, and none of
-/// its path's parts is empty, `.`, or `..`, or has a `\`, a `:`, or a `*`,
-/// which mean something else on Windows.
+/// its path's parts is empty, `.`, or `..`, has a `\`, `:`, `*`, `<`, `>`,
+/// `"`, or `|`, which Windows' names can't, or is a name Windows reads as
+/// another, as [`windows_names`] says.
 fn names_a_page(url: &str) -> bool {
     let Some(path) = url.strip_prefix('/') else {
         return false;
     };
     let path = path.strip_suffix('/').unwrap_or(path);
-    let folders = |path: &str| !path.split('/').any(|part| matches!(part, "" | "." | ".."));
-    !url.contains(['?', '#', '\\', ':', '*']) && (path.is_empty() || folders(path))
+    let folders = |path: &str| {
+        !(path.split('/')).any(|part| matches!(part, "" | "." | "..") || !windows_names(part))
+    };
+    !url.contains(['?', '#', '\\', ':', '*', '<', '>', '"', '|'])
+        && (path.is_empty() || folders(path))
+}
+
+/// Whether Windows names a file or folder `part` as it's written: it drops a
+/// `.` or a space at the end of a name, and reads a device's name, like
+/// `aux`, in any case, and with anything after a `.`, as the device, as cargo
+/// checks.
+fn windows_names(part: &str) -> bool {
+    const DEVICES: [&str; 22] = [
+        "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+        "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    ];
+    let name = part.split('.').next().unwrap_or(part).to_ascii_lowercase();
+    !part.ends_with(['.', ' ']) && !DEVICES.contains(&name.as_str())
 }
 
 /// The error for `site.redirects` that isn't a list of redirects.
@@ -3394,6 +3414,15 @@ mod tests {
             ("/a/*/b", "/a/*/b"),
             ("/a/**", "/a/**"),
             ("\"*\"", "'*'"),
+            // Names Windows can't give a file, or reads as another.
+            ("/a<b>", "/a<b>"),
+            ("'/a\"b'", "/a\"b"),
+            ("/a|b", "/a|b"),
+            ("/guide./", "/guide./"),
+            ("\"/old /\"", "/old /"),
+            ("/aux/", "/aux/"),
+            ("/Nul.html", "/Nul.html"),
+            ("/docs/com1/*", "/docs/com1/*"),
             ("1.4", "1.4"),
             ("[/old]", "- /old"),
             ("", "null"),
@@ -3404,7 +3433,8 @@ mod tests {
                     "the redirect to /new in `site.redirects` is from `{written}`, but each \
                      must be from a URL from the root of the site, where a page was, like \
                      `/guide/setup` or `/setup.html`, with no `?` or `#`, or from every page \
-                     under a folder, like `/guide/*`"
+                     under a folder, like `/guide/*`, in names every system can give a file, \
+                     unlike `aux` or `old.`"
                 ),
                 "{from}"
             );
@@ -4674,7 +4704,8 @@ mod tests {
                 "version `{title}`'s `url` must be a path from the root of the site, like \
                  `/1.4` or `/versions/1.4`, with letters, digits, `.`, `-`, and `_` between \
                  its `/`s, each part starting with a letter or a digit, as they name the \
-                 folders the version's built into"
+                 folders the version's built into, which every system must be able to name, \
+                 unlike `aux` or `1.4.`"
             )
         };
         let git_ref = "version `a`'s `ref` must be the tag, branch, or commit it's built from, \
@@ -4715,6 +4746,9 @@ mod tests {
             ("versions:\n  - { title: a, url: /a/../b }\n", path("a")),
             ("versions:\n  - { title: a, url: /.hidden }\n", path("a")),
             ("versions:\n  - { title: a, url: /one four }\n", path("a")),
+            ("versions:\n  - { title: a, url: /1.4. }\n", path("a")),
+            ("versions:\n  - { title: a, url: /v/AUX }\n", path("a")),
+            ("versions:\n  - { title: a, url: /lpt9.4/ }\n", path("a")),
             (
                 "versions:\n  - { title: a, url: \"/1.4#top\" }\n",
                 path("a"),

@@ -96,13 +96,15 @@ impl fmt::Display for Started {
         for file in &self.files {
             writeln!(f, "{file}")?;
         }
+        // Each command on a line of its own, as Windows PowerShell 5.1 has no
+        // `&&` to join them.
+        writeln!(f, "next:")?;
         match shown(&self.dir).display().to_string() {
-            dir if dir.is_empty() => write!(f, "next: little serve"),
-            dir if dir.contains(char::is_whitespace) => {
-                write!(f, "next: cd \"{dir}\" && little serve")
-            }
-            dir => write!(f, "next: cd {dir} && little serve"),
+            dir if dir.is_empty() => {}
+            dir if dir.contains(char::is_whitespace) => writeln!(f, "  cd \"{dir}\"")?,
+            dir => writeln!(f, "  cd {dir}")?,
         }
+        write!(f, "  little serve")
     }
 }
 
@@ -377,7 +379,7 @@ mod tests {
         assert_eq!(
             started.to_string(),
             format!(
-                "created {}\nkept {}\nadded /dist/ to {}\nnext: cd \"my docs\" && little serve",
+                "created {}\nkept {}\nadded /dist/ to {}\nnext:\n  cd \"my docs\"\n  little serve",
                 shown.join("little.yml").display(),
                 shown.join("docs").join("README.md").display(),
                 shown.join(".gitignore").display(),
@@ -388,12 +390,18 @@ mod tests {
             dir: PathBuf::from("."),
             files: vec![Action::Created(Path::new(".").join("little.yml"))],
         };
-        assert_eq!(here.to_string(), "created little.yml\nnext: little serve");
+        assert_eq!(
+            here.to_string(),
+            "created little.yml\nnext:\n  little serve"
+        );
 
         let there = Started {
             dir: PathBuf::from("/srv/my-docs"),
             files: vec![],
         };
-        assert_eq!(there.to_string(), "next: cd /srv/my-docs && little serve");
+        assert_eq!(
+            there.to_string(),
+            "next:\n  cd /srv/my-docs\n  little serve"
+        );
     }
 }

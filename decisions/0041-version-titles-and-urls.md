@@ -1,6 +1,8 @@
 # 0041 — A version's title and URL
 
-- Status: accepted
+- Status: accepted; amended by
+  [0106](./0106-names-every-system-can-give-a-file.md) (a part of a `url`
+  can't end in a `.`, or be a device's name, like `aux`)
 - Date: 2026-10-12
 - Amends: [0040](./0040-versions-from-git-refs.md)
 

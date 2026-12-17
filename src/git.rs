@@ -126,13 +126,13 @@ impl Repository {
     /// and one that was removed and added again has only its history since.
     pub fn dates(&self, commit: &str, folder: &str) -> Result<HashMap<String, Dates>> {
         let mut log = git(&self.top);
-        // As git writes it whatever the config of whoever builds the site: a
-        // name's letters as they are, not escaped, the first commit's files
+        // As git writes it whatever the config of whoever builds the site: each
+        // name as it is, as `-z` has git quote none, the first commit's files
         // as added, renames found, and no merges, colours, or signatures.
-        log.args(["-c", "core.quotePath=false", "-c", "log.showRoot=true"]);
+        log.args(["-c", "log.showRoot=true"]);
         log.args(["--literal-pathspecs", "log", "--date-order", "--no-merges"]);
         log.args(["--no-color", "--no-show-signature", "-M", "--name-status"]);
-        log.args(["--format=%ct", commit, "--"]);
+        log.args(["-z", "--format=%ct", commit, "--"]);
         // The top of the repository is every file.
         if !folder.is_empty() {
             log.arg(folder);
@@ -355,11 +355,12 @@ fn time_of(seconds: &str) -> Option<OffsetDateTime> {
 }
 
 /// When each file was added, and when it last changed, from `log`: what
-/// `git log` writes of the commits that changed them, the newest first. Each
-/// commit is its date, in seconds since 1970, on a line of its own, then a
-/// line for each file it changed, with a tab before each name, like
-/// `M<tab>docs/guide.md`, or, for one it renamed,
-/// `R097<tab>docs/guide.md<tab>docs/start.md`.
+/// `git log -z` writes of the commits that changed them, the newest first.
+/// Each commit is its date, in seconds since 1970, then, from the next line,
+/// each file it changed: its status and its name, like `M`, `docs/guide.md`,
+/// or, for one it renamed, its old name and its new one, like `R097`,
+/// `docs/guide.md`, `docs/start.md`. A NUL ends each, as a name can hold
+/// anything else.
 fn dates_in(log: &str) -> HashMap<String, Dates> {
     // The file each name is, at the commits read so far, by the name it has
     // at the newest: its own, unless it's here, with `None` for a name that
@@ -373,11 +374,16 @@ fn dates_in(log: &str) -> HashMap<String, Dates> {
     }
     let mut dates: HashMap<&str, Dates> = HashMap::new();
     let mut date = None;
-    for line in log.lines() {
-        let mut fields = line.split('\t');
-        let (Some(status), Some(name)) = (fields.next(), fields.next()) else {
-            date = time_of(line).or(date);
+    let mut fields = log.split('\0');
+    while let Some(field) = fields.next() {
+        // A commit's first status is on the line after its date.
+        let status = field.rsplit('\n').next().unwrap_or(field);
+        if let Some(time) = time_of(status) {
+            date = Some(time);
             continue;
+        }
+        let Some(name) = fields.next() else {
+            break;
         };
         let changed = match status.as_bytes().first() {
             // Before this commit, the file had its old name, and its new
@@ -716,11 +722,11 @@ pub(crate) mod tests {
     fn each_files_dates_are_read_from_a_log() {
         // The newest commit first. `guide.md` was `start.md`, and `README.md`
         // was removed, then added again.
-        let log = "300\n\nM\tdocs/guide.md\nA\tdocs/new.md\n\
-                   250\n\nR090\tdocs/start.md\tdocs/guide.md\nA\tdocs/README.md\n\
-                   200\n\nM\tdocs/start.md\nD\tdocs/README.md\n\
-                   150\n\nM\tdocs/README.md\n\
-                   100\n\nA\tdocs/start.md\nA\tdocs/README.md\n";
+        let log = "300\0\nM\0docs/guide.md\0A\0docs/say \"hi\"\t.md\0\
+                   250\0\nR090\0docs/start.md\0docs/guide.md\0A\0docs/README.md\0\
+                   200\0\nM\0docs/start.md\0D\0docs/README.md\0\
+                   150\0\nM\0docs/README.md\0\
+                   100\0\nA\0docs/start.md\0A\0docs/README.md\0";
         let at = |seconds| OffsetDateTime::from_unix_timestamp(seconds).unwrap();
         let mut dates: Vec<_> = (dates_in(log).into_iter())
             .map(|(file, dates)| (file, dates.created, dates.modified))
@@ -729,14 +735,27 @@ pub(crate) mod tests {
         let expected = [
             ("docs/README.md".to_string(), at(250), at(250)),
             ("docs/guide.md".to_string(), at(100), at(300)),
-            ("docs/new.md".to_string(), at(300), at(300)),
+            ("docs/say \"hi\"\t.md".to_string(), at(300), at(300)),
         ];
         assert_eq!(dates, expected);
 
         // Lines that are neither a date nor a file change nothing.
-        let noisy = "gpg: Signature made Thu 19 Nov 2026\n300\n\nM\tdocs/guide.md\n\n";
+        let noisy = "gpg: Signature made Thu 19 Nov 2026\n300\0\nM\0docs/guide.md\0";
         assert_eq!(dates_in(noisy).len(), 1);
         assert!(dates_in("").is_empty());
+    }
+
+    // Windows has no file with a `"` or a tab in its name.
+    #[cfg(unix)]
+    #[test]
+    fn a_name_git_would_quote_has_its_dates() {
+        let name = "docs/say \"hi\"\t.md";
+        let (_tmp, root) = scratch(&[(name, "# Hi\n")]);
+        init(&root);
+        commit_all_at(&root, "2026-01-05T00:00:00Z");
+        let repo = Repository::find(&root).unwrap();
+        let dates = repo.dates(repo.head().unwrap(), "docs").unwrap();
+        assert_eq!(dates.keys().collect::<Vec<_>>(), [name]);
     }
 
     #[test]

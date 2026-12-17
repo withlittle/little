@@ -2052,12 +2052,13 @@ fn page_from(
         .unwrap_or_else(|| fallback_title(&rel));
 
     let url = derive_url(&rel);
-    // In a URL, a `#` or a `?` ends the path, and `%25` is a `%`, so a link
-    // to the page, like the nav's, would lead somewhere else.
-    if url.contains(['#', '?']) || percent_decode_str(&url).decode_utf8_lossy() != url {
+    // In a URL, a `#` or a `?` ends the path, and a `%` starts a code, like
+    // `%25`, so a link to the page, like the nav's, would lead somewhere else,
+    // or a server, like nginx, would refuse it.
+    if url.contains(['#', '?', '%']) {
         bail!(
             "{origin} would be the page at {url}, which a browser reads as another address: \
-             rename it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+             rename it, or its folder, without `#`, `?`, or `%`"
         );
     }
     let out_path = out_path_for_url(destination, &url);
@@ -2291,11 +2292,26 @@ fn link(value: Option<&mut Value>, url: &SiteUrl) {
 /// Empty the destination for a new build, and mark it as little's. Only a
 /// folder that's empty or that little built can be wiped, so a destination
 /// that points at anything else (the site's folder, say) stops the build
-/// instead of losing its files.
+/// instead of losing its files. The folder itself stays, as a terminal may be
+/// in it: Windows won't delete it then, and elsewhere the terminal would be
+/// left in a deleted folder.
 fn clear_destination(destination: &Path) -> Result<()> {
     if destination.join(MARKER_FILE).is_file() {
-        fs::remove_dir_all(destination)
-            .with_context(|| format!("clearing {}", destination.display()))?;
+        let clearing = || format!("clearing {}", destination.display());
+        for entry in fs::read_dir(destination).with_context(clearing)? {
+            let entry = entry.with_context(clearing)?;
+            // Written again below, so a build that fails here leaves the
+            // folder little's, for the next to clear.
+            if entry.file_name() == MARKER_FILE {
+                continue;
+            }
+            let path = entry.path();
+            let removed = match entry.file_type().with_context(clearing)?.is_dir() {
+                true => fs::remove_dir_all(&path),
+                false => fs::remove_file(&path),
+            };
+            removed.with_context(|| format!("clearing {}", path.display()))?;
+        }
     } else {
         let has_files = match fs::read_dir(destination) {
             Ok(mut entries) => entries.next().is_some(),
@@ -3286,6 +3302,7 @@ mod tests {
         let named = [
             ("c#.md", "/c#"),
             ("50%25.md", "/50%25"),
+            ("100%.md", "/100%"),
             ("f#/intro.md", "/f#/intro"),
         ];
         for (file, url) in named.into_iter().chain(question) {
@@ -3293,7 +3310,7 @@ mod tests {
             let message = format!("{:#}", build(&site).unwrap_err());
             let why = format!(
                 " would be the page at {url}, which a browser reads as another address: rename \
-                 it, or its folder, without `#`, `?`, or a `%` code, like `%25`"
+                 it, or its folder, without `#`, `?`, or `%`"
             );
             assert!(message.ends_with(&why), "{message}");
             assert!(
@@ -3302,11 +3319,9 @@ mod tests {
             );
         }
 
-        // A `%` that isn't a code is itself, and a space is a space.
-        for file in ["100%.md", "a b.md"] {
-            let (_tmp, site) = site_with(file);
-            build(&site).unwrap();
-        }
+        // A space is a space.
+        let (_tmp, site) = site_with("a b.md");
+        build(&site).unwrap();
     }
 
     #[test]
@@ -4338,14 +4353,26 @@ mod tests {
         }
 
         // A missing or empty folder is fine, and from then on it's little's:
-        // the next build leaves nothing of the last.
+        // the next build leaves nothing of the last, but keeps the folder, as
+        // a terminal may be in it.
         fs::create_dir_all(root.join("empty")).unwrap();
         for destination in ["./dist", "../empty", "./docs/_build"] {
             let dir = build_into(destination).unwrap().destination;
             fs::write(dir.join("stale.html"), "old").unwrap();
+            fs::create_dir_all(dir.join("stale/folder")).unwrap();
+            // Held open, as a terminal holds the folder it's in.
+            #[cfg(unix)]
+            let held = fs::File::open(&dir).unwrap();
             build_into(destination).unwrap();
             assert!(!dir.join("stale.html").exists(), "{destination}");
+            assert!(!dir.join("stale").exists(), "{destination}");
             assert_eq!(fs::read_to_string(dir.join("index.html")).unwrap(), "Home");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let kept = held.metadata().unwrap().ino() == fs::metadata(&dir).unwrap().ino();
+                assert!(kept, "{destination} was made again");
+            }
         }
     }
 
@@ -7922,6 +7949,30 @@ mod tests {
         write(&site, &[("little.yml", &config)]);
         let hooked = rebuild(&site, &built).unwrap();
         assert_eq!(hooked.parsed.len(), 0);
+    }
+
+    #[test]
+    fn a_rebuild_takes_what_the_last_build_kept() {
+        let config = format!("{IN_THEME}  search:\n    enabled: true\n");
+        let (_tmp, site) = scratch(&[
+            ("little.yml", &config),
+            ("docs/README.md", "# Home\n\nFirst.\n"),
+            ("theme/_templates/default.html", "{{ page.content | safe }}"),
+        ]);
+        let mut built = build(&site).unwrap();
+        assert_eq!(built.indexes.lock().unwrap().len(), 1);
+        // A page's kept parse is its own, not parsed again: changed here, the
+        // change shows.
+        let mut parsed = (*built.parsed).clone();
+        for rendered in parsed.values_mut() {
+            rendered.html = rendered.html.replace("First.", "Kept.");
+        }
+        built.parsed = Arc::new(parsed);
+        rebuild(&site, &built).unwrap();
+        let home = fs::read_to_string(site.join("dist/index.html")).unwrap();
+        assert!(home.contains("Kept."), "{home}");
+        // Search's index too, to read only the pages that differ.
+        assert!(built.indexes.lock().unwrap().is_empty());
     }
 
     #[test]
