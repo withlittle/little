@@ -257,7 +257,8 @@ fn tag(kind: Kind) -> &'static str {
 /// Writes `text` at the end of `out`, escaping each character Markdown would
 /// read as more than text where it is: those it always could, those the
 /// site's extensions read, those that start a block at the start of a
-/// paragraph's line, and those that would make a link of a `]` before them.
+/// paragraph's line, those that would make a link of a `]` before them, and
+/// a `^` after an image's `![`, which comrak would read as a `!` and a link.
 fn escape(out: &mut String, text: &str, context: Context, settings: &Settings) {
     let paragraph = context == Context::Paragraph;
     let line = out[out.rfind('\n').map_or(0, |at| at + 1)..].trim_start_matches(' ');
@@ -272,7 +273,7 @@ fn escape(out: &mut String, text: &str, context: Context, settings: &Settings) {
             '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '&' | '#' | '|' => true,
             '$' => settings.math,
             '~' => settings.strikethrough || settings.subscript || start,
-            '^' => settings.superscript || settings.inline_footnotes,
+            '^' => settings.superscript || settings.inline_footnotes || out.ends_with("!["),
             '=' => settings.mark || start,
             '+' => settings.insert || start,
             '-' => start,
@@ -523,10 +524,11 @@ fn flanks(subject: &str, range: Range<usize>, byte: u8, settings: &Settings) -> 
         char_at(at)
     };
     let punctuation = |c: char| c.is_punctuation() || c.is_symbol();
+    // Only subscript's single `~` opens before punctuation: `~~` doesn't.
     let left = !after.is_whitespace()
         && (!punctuation(after)
             || (settings.superscript && byte == b'^')
-            || (settings.subscript && byte == b'~')
+            || (settings.subscript && byte == b'~' && range.len() == 1)
             || before.is_whitespace()
             || punctuation(before));
     let right = !before.is_whitespace()
