@@ -167,11 +167,11 @@ fn only_pages_that_can_be_read_as_markdown_are_listed() {
 #[test]
 fn a_link_is_written_so_it_reads_as_one() {
     let mut llms_txt = llms_txt(json!([]));
-    let markdown = json!({ "markdown": { "url": "/docs/my guide/a[1].md" } });
-    let page = page("Arrays [1]\nand \\", "/docs/my guide/a[1]", markdown);
+    let markdown = json!({ "markdown": { "url": "/docs/my guide/f(x)[1].md" } });
+    let page = page("Arrays [1]\nand \\", "/docs/my guide/f(x)[1]", markdown);
     assert_eq!(llms_txt.page(&page), Ok(()));
     let text = written(&llms_txt);
-    let entry = "- [Arrays \\[1\\] and \\\\](https://example.com/docs/my%20guide/a[1].md)\n";
+    let entry = "- [Arrays \\[1\\] and \\\\](https://example.com/docs/my%20guide/f%28x%29[1].md)\n";
     assert!(text.ends_with(entry), "{text}");
 }
 
