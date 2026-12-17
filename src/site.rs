@@ -7413,7 +7413,7 @@ mod tests {
         // same in every version.
         assert_eq!(read("1.0/index.html"), format!("{jan} {jan} {feb}"));
         assert_eq!(read("1.0/guide.html"), format!("{jan} {jan} {feb}"));
-        assert!(!site.join("dist/1.0/new").exists());
+        assert!(!site.join("dist/1.0/new.html").exists());
     }
 
     #[test]
