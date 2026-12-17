@@ -252,6 +252,29 @@ fn reads_links() {
 }
 
 #[test]
+fn reads_an_ampersand_in_an_address() {
+    let source = "https://example.com/s?q=a&lang=en, https://example.com/s?q=a&lang=en[search], \
+                  <https://example.com/s?q=a&lang=en>, link:report.pdf?a=1&b=2[report], \
+                  mailto:jane@example.com?subject=Hi&body=Yo[Jane], \
+                  xref:other.adoc?a=1&b=2[other], image:badge.svg?a=1&b=2[Badge] and \
+                  image:x.png[Tom & Jerry,link=https://example.com/?a=1&b=2].\n";
+    assert_eq!(
+        html(source),
+        "<p><a href=\"https://example.com/s?q=a&amp;lang=en\">\
+         https://example.com/s?q=a&amp;lang=en</a>, \
+         <a href=\"https://example.com/s?q=a&amp;lang=en\">search</a>, \
+         <a href=\"https://example.com/s?q=a&amp;lang=en\">\
+         https://example.com/s?q=a&amp;lang=en</a>, \
+         <a href=\"report.pdf?a=1&amp;b=2\">report</a>, \
+         <a href=\"mailto:jane@example.com?subject=Hi&amp;body=Yo\">Jane</a>, \
+         <a href=\"other.adoc?a=1&amp;b=2\">other</a>, \
+         <img src=\"badge.svg?a=1&amp;b=2\" alt=\"Badge\" /> and \
+         <a href=\"https://example.com/?a=1&amp;b=2\">\
+         <img src=\"x.png\" alt=\"Tom &amp; Jerry\" /></a>.</p>\n"
+    );
+}
+
+#[test]
 fn reads_cross_references_to_sections() {
     let source = "== First section\n\n[[sec-2]]\n== Second\n\n\
                   See <<_first_section>>, <<First section>>, xref:_first_section[], \

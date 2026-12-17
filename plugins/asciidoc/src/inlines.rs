@@ -158,7 +158,9 @@ impl Reader<'_> {
                 RefVariant::Link => {
                     let content = self.inlines(&reference.children);
                     inlines.push(Inline::Link {
-                        target: Target::Url(reference.target.to_string()),
+                        // asciidoc-parser gives a macro's target and
+                        // attributes as HTML, as it gives text.
+                        target: Target::Url(text::decode(&reference.target)),
                         title: String::new(),
                         content,
                     });
@@ -167,17 +169,18 @@ impl Reader<'_> {
             },
             InlineNode::Image(image) => {
                 let folder = self.value("imagesdir");
-                let url = text::in_folder(folder, &image.target);
+                let target = text::decode(&image.target);
+                let url = text::in_folder(folder, &target);
                 let alt = match &image.alt {
-                    Some(alt) => alt.to_string(),
-                    None => text::default_alt(&image.target),
+                    Some(alt) => text::decode(alt),
+                    None => text::default_alt(&target),
                 };
                 let attribute = |name| image.attrs.named_attribute(name).map(|a| a.value());
                 let title = attribute("title").map(text::plain).unwrap_or_default();
                 let image_inline = Inline::Image { url, alt, title };
                 inlines.push(match attribute("link") {
                     Some(link) => Inline::Link {
-                        target: Target::Url(link.to_string()),
+                        target: Target::Url(text::decode(link)),
                         title: String::new(),
                         content: vec![image_inline],
                     },
@@ -244,12 +247,12 @@ impl Reader<'_> {
         let written = reference.target.as_ref();
         let catalog = self.doc.catalog();
         // asciidoc-parser derives a destination only for a reference to
-        // another document, where it keeps the target as written.
+        // another document, where it keeps the target as written, as HTML.
         let target = if reference.derived.is_some() && !written.is_empty() {
-            Target::Url(text::document(written))
+            Target::Url(text::document(&text::decode(written)))
         } else if written.ends_with(".adoc") || written.ends_with(".asciidoc") {
             // `<<other.adoc>>` is an id to Asciidoctor, which nothing has.
-            Target::Url(written.to_string())
+            Target::Url(text::decode(written))
         } else if catalog.contains_id(written) {
             Target::Id(written.to_string())
         } else {
