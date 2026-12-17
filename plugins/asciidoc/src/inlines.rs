@@ -130,7 +130,10 @@ impl Reader<'_> {
                     StyleVariant::Mark => Inline::Styled(Kind::Mark, children),
                     StyleVariant::Superscript => Inline::Styled(Kind::Superscript, children),
                     StyleVariant::Subscript => Inline::Styled(Kind::Subscript, children),
-                    StyleVariant::Code => Inline::Code(flatten(&children)),
+                    StyleVariant::Code => {
+                        inlines.extend(monospace(children));
+                        return;
+                    }
                     StyleVariant::Unquoted if has_role("underline") => {
                         Inline::Styled(Kind::Underline, children)
                     }
@@ -321,23 +324,25 @@ fn flush(run: &mut String, inlines: &mut Vec<Inline>) {
     }
 }
 
-/// The text of `inlines`, without their markup, as code shows it.
-pub(crate) fn flatten(inlines: &[Inline]) -> String {
-    let mut flat = String::new();
-    for inline in inlines {
-        match inline {
-            Inline::Text(text) | Inline::Code(text) | Inline::Math(text) => flat.push_str(text),
-            Inline::Styled(_, children)
-            | Inline::Link {
-                content: children, ..
-            } => flat.push_str(&flatten(children)),
-            Inline::Image { alt, .. } => flat.push_str(alt),
-            Inline::Html { html, .. } => flat.push_str(&text::plain(html)),
-            Inline::LineBreak => flat.push(' '),
-            _ => {}
-        }
-    }
-    flat
+/// `inlines` in monospace: their text as code, in the markup around it, as
+/// Asciidoctor shows them.
+pub(crate) fn monospace(inlines: Vec<Inline>) -> Vec<Inline> {
+    (inlines.into_iter())
+        .map(|inline| match inline {
+            Inline::Text(text) => Inline::Code(text),
+            Inline::Styled(kind, children) => Inline::Styled(kind, monospace(children)),
+            Inline::Link {
+                target,
+                title,
+                content,
+            } => Inline::Link {
+                target,
+                title,
+                content: monospace(content),
+            },
+            inline => inline,
+        })
+        .collect()
 }
 
 /// The text of `nodes`, a verbatim block's, as it's written, but for what
