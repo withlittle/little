@@ -261,6 +261,8 @@ impl LlmsTxt {
     fn entry(&self, origin: &Url, page: &Listed) -> String {
         let mut address = origin.clone();
         address.set_path(&page.markdown);
+        // A parenthesis would end the link's address.
+        let address = address.as_str().replace('(', "%28").replace(')', "%29");
         // A bracket would end the link's text.
         let title = page.title.replace('\\', "\\\\");
         let title = title.replace('[', "\\[").replace(']', "\\]");
