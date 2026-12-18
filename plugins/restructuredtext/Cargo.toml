@@ -1,6 +1,6 @@
 [package]
 name = "little-restructuredtext"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "A plugin for little that builds a page from each reStructuredText file"
 license = "MIT"
