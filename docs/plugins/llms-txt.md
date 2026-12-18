@@ -22,7 +22,7 @@ site:
   url: https://example.com/docs
 plugins:
   llmstxt:
-    wasm: https://github.com/withlittle/little/releases/download/llmstxt-v0.1.0/little_llmstxt.wasm
+    wasm: https://github.com/withlittle/little/releases/download/llmstxt-v0.1.1/little_llmstxt.wasm
 ```
 
 It has no settings.
