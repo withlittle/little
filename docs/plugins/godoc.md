@@ -21,7 +21,7 @@ the folder of your module's `go.mod`:
 # little.yml
 plugins:
   godoc:
-    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.2.0/little_godoc.wasm
     read: .
     title: API reference
     url: /api
@@ -47,10 +47,10 @@ add another entry under `plugins`, with another name, and the same `wasm`:
 # little.yml
 plugins:
   core_api:
-    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.2.0/little_godoc.wasm
     read: ./core
   cli_api:
-    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.1.0/little_godoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/godoc-v0.2.0/little_godoc.wasm
     read: ./cli
 ```
 
