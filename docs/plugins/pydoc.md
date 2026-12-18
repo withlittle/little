@@ -21,7 +21,7 @@ the folder your package is in:
 # little.yml
 plugins:
   pydoc:
-    wasm: https://github.com/withlittle/little/releases/download/pydoc-v0.1.0/little_pydoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/pydoc-v0.2.0/little_pydoc.wasm
     read: ./mypackage
     title: API reference
     url: /

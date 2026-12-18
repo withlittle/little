@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "little-pydoc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "little-api-reference",
  "ruff_python_ast",
