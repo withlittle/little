@@ -1,6 +1,6 @@
 [package]
 name = "little-openapi"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "A plugin for little that builds a reference of an HTTP API from its OpenAPI document"
 license = "MIT"

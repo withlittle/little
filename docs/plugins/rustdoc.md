@@ -21,7 +21,7 @@ the folder your crate's code is in, and the crate's name:
 # little.yml
 plugins:
   rustdoc:
-    wasm: https://github.com/withlittle/little/releases/download/rustdoc-v0.1.0/little_rustdoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/rustdoc-v0.2.0/little_rustdoc.wasm
     read: ./src
     crate: my_crate
     title: API reference
@@ -49,11 +49,11 @@ another entry under `plugins`, with another name, and the same `wasm`:
 # little.yml
 plugins:
   core_api:
-    wasm: https://github.com/withlittle/little/releases/download/rustdoc-v0.1.0/little_rustdoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/rustdoc-v0.2.0/little_rustdoc.wasm
     read: ./core/src
     crate: my_core
   cli_api:
-    wasm: https://github.com/withlittle/little/releases/download/rustdoc-v0.1.0/little_rustdoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/rustdoc-v0.2.0/little_rustdoc.wasm
     read: ./cli/src
     crate: my_cli
 ```

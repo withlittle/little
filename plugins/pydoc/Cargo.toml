@@ -1,6 +1,6 @@
 [package]
 name = "little-pydoc"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "A plugin for little that builds an API reference from Python's docstrings"
 license = "MIT"
