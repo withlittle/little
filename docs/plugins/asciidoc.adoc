@@ -9,7 +9,7 @@ Name it in your site's link:using-plugins.md#naming-a-plugin[`plugins`]:
 # little.yml
 plugins:
   asciidoc:
-    wasm: https://github.com/withlittle/little/releases/download/asciidoc-v0.1.0/little_asciidoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/asciidoc-v0.1.1/little_asciidoc.wasm
 ----
 
 It has no settings.
