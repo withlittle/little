@@ -21,7 +21,7 @@ the folder your package's code is in, and the package's name:
 # little.yml
 plugins:
   jsdoc:
-    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.2/little_jsdoc.wasm
     read: ./src
     package: my-lib
     title: API reference
@@ -49,11 +49,11 @@ another entry under `plugins`, with another name, and the same `wasm`:
 # little.yml
 plugins:
   core_api:
-    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.2/little_jsdoc.wasm
     read: ./packages/core/src
     package: "@my-org/core"
   cli_api:
-    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.1/little_jsdoc.wasm
+    wasm: https://github.com/withlittle/little/releases/download/jsdoc-v0.1.2/little_jsdoc.wasm
     read: ./packages/cli/src
     package: "@my-org/cli"
 ```
