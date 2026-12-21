@@ -182,7 +182,7 @@ jobs:
           toolchain: stable
 
       - name: Install cargo-about
-        uses: taiki-e/install-action@v2.91.2
+        uses: taiki-e/install-action@v2.91.3
         with:
           tool: cargo-about@0.9.2
 
@@ -282,7 +282,7 @@ jobs:
           subject-path: ${{ runner.temp }}/archives/little-*
 
       - name: Install git-cliff
-        uses: taiki-e/install-action@v2.91.2
+        uses: taiki-e/install-action@v2.91.3
         with:
           tool: git-cliff@2.14.2
 
