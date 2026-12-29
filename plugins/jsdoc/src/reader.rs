@@ -14,7 +14,7 @@ use oxc_ast::ast::{
     TSEnumDeclaration, TSInterfaceDeclaration, TSTypeAliasDeclaration, VariableDeclaration,
     VariableDeclarator,
 };
-use oxc_parser::Parser;
+use oxc_parser::{ParseOptions, Parser};
 use oxc_span::{GetSpan, SourceType, Span};
 
 use crate::comment::{self, Comment, Context, braced};
@@ -182,7 +182,12 @@ pub fn read(root: &str, source: &Source, warnings: &mut Vec<String>) -> Module {
         false => source_type.with_jsx(true),
     };
     let allocator = Allocator::default();
-    let parsed = Parser::new(&allocator, &text, source_type).parse();
+    let parsed = Parser::new(&allocator, &text, source_type)
+        .with_options(ParseOptions {
+            build_module_record: true,
+            ..ParseOptions::default()
+        })
+        .parse();
     if let Some(error) = parsed.diagnostics.errors().next() {
         let offset = error
             .labels
@@ -224,7 +229,9 @@ pub fn read(root: &str, source: &Source, warnings: &mut Vec<String>) -> Module {
             comments,
         },
         module,
-        esm: parsed.module_record.has_module_syntax,
+        esm: parsed
+            .module_record
+            .is_some_and(|record| record.has_module_syntax),
         common: false,
         aliases: aliases(&parsed.program.body),
         declared: HashMap::new(),
