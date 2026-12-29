@@ -286,6 +286,21 @@ mod tests {
     }
 
     #[test]
+    fn a_diagram_can_look_hand_drawn() {
+        let md = FLOWCHART.replace(
+            "flowchart LR",
+            "%%{init: {'look': 'handDrawn'}}%%\nflowchart LR",
+        );
+        let rendered = render(&md);
+        assert_eq!(rendered.unrendered_diagrams, []);
+        assert!(
+            rendered.html.contains(r#"data-look="handDrawn""#),
+            "{}",
+            rendered.html
+        );
+    }
+
+    #[test]
     fn the_site_can_widen_a_gantt_chart() {
         let gantt = "```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  section Build\n  \
                      Draw :a1, 2025-12-01, 60d\n```\n";
